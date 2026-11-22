@@ -66,6 +66,19 @@ and refusal of remote/non-local initialization.
 Real preflight/status also pass with a minimal macOS PATH that excludes Docker; Desktop CLI discovery succeeds.
 These helper tests do not claim a fresh real-container initialization; CI now exercises that path.
 
+## Image delivery
+
+`images.yml` builds both runtime images on pull requests and pushes GHCR tags on `v*.*.*` releases.
+`compose.production.yaml` replaces local builds with `DATABRIX_REGISTRY`/`DATABRIX_VERSION` images;
+`deploy/production.env.example` is the server template. Merged Compose configuration (with and without
+`compose.external.yaml`) was validated locally; the workflow and a registry pull have not run yet.
+
+## Local notebook sandbox
+
+`deploy/notebook-sandbox` (JupyterHub 5.5.5, JupyterLab 4.6.6) stands in for DHBW at `https://jupyter.localhost:8443/jupyterhub/`.
+Verified 2026-11-22: HTTPS health, login, single-user spawn and Python kernel. DHBW provider acceptance remains open.
+Local `storage` now uses the digest-pinned `pgsty/minio` rebuild; upstream MinIO images were no longer pullable.
+
 ## Continue here
 
 Read [root guide](../../AGENTS.md), [architecture](../architecture/overview.md), [parity](../reference/feature-parity.md),

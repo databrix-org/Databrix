@@ -114,6 +114,8 @@ scripts/                     Preflight, local setup, documentation and recovery 
 
 - [Architecture and ownership](docs/architecture/overview.md)
 - [Development and manual setup](docs/runbooks/development.md) · [Production Docker deployment](docs/runbooks/deployment.md)
+- [Docker images: build, run locally, publish, deploy](docs/runbooks/docker.md)
+- [Local notebook sandbox](docs/runbooks/notebook-sandbox.md) · [Demo-Anleitung (Deutsch)](docs/runbooks/demo.de.md)
 - [Database migration](docs/runbooks/database.md) · [Private storage and submissions](docs/runbooks/storage.md)
 - [Authentication and notebook access](docs/runbooks/authentication.md)
 - [Backup/recovery](docs/runbooks/recovery.md) · [Rollout/rollback](docs/runbooks/rollout.md) · [Troubleshooting](docs/runbooks/troubleshooting.md)

@@ -1,0 +1,23 @@
+# Production overlay (Compose 2.24.4+): run prebuilt registry images; never build on the server.
+#   docker compose -f compose.yaml -f compose.production.yaml pull
+#   docker compose -f compose.yaml -f compose.production.yaml up -d --wait
+# Values come from ./.env (copy deploy/production.env.example). Add compose.external.yaml for managed PostgreSQL/Redis.
+x-backend-image: &backend-image ${DATABRIX_REGISTRY:?Set DATABRIX_REGISTRY}/backend:${DATABRIX_VERSION:?Set DATABRIX_VERSION}
+x-web-image: &web-image ${DATABRIX_REGISTRY:?Set DATABRIX_REGISTRY}/web:${DATABRIX_VERSION:?Set DATABRIX_VERSION}
+services:
+  backend:
+    image: *backend-image
+    build: !reset null
+    pull_policy: missing
+  worker:
+    image: *backend-image
+    build: !reset null
+    pull_policy: missing
+  dispatcher:
+    image: *backend-image
+    build: !reset null
+    pull_policy: missing
+  web:
+    image: *web-image
+    build: !reset null
+    pull_policy: missing

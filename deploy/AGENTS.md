@@ -3,7 +3,11 @@
 Read the [root guide](../AGENTS.md) first.
 
 ## Ownership and entry points
-backend.Dockerfile, web.Dockerfile, nginx.conf, ../compose.yaml.
+backend.Dockerfile, web.Dockerfile, nginx.conf, production.env.example, ../compose.yaml,
+../compose.production.yaml (registry images, no server builds), ../.github/workflows/images.yml.
+Human guide: [Docker images](../docs/runbooks/docker.md).
+notebook-sandbox/: local-only DHBW JupyterHub stand-in, separate Compose project; never deploy or link its
+volumes/network to Databrix ([guide](../docs/runbooks/notebook-sandbox.md)).
 
 ## Contracts and invariants
 No secrets/legacy files in contexts. Non-root runtime and one-off migrations. Public ingress strips identity headers; trusted SSO integration requires a restricted path.

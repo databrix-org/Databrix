@@ -43,6 +43,7 @@ Only the versioned account API is published; additional allauth headless endpoin
 ## Notebook access
 
 Set NOTEBOOK_ALLOWED_HOSTS to exact allowed HTTPS hostnames.
+For local rehearsal without DHBW, use the [notebook sandbox](notebook-sandbox.md) (`jupyter.localhost`).
 Course owners set a course lab_url and can override a team's lab_url.
 Old domain_name settings remain readable for compatibility, but every resolved URL is allowlisted.
 Operators confirm each enrollment's NotebookAccess after independently granting access in DHBW.

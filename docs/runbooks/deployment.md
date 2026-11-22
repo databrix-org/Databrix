@@ -1,6 +1,8 @@
 # Docker production deployment
 
 See the root README for the complete local quickstart.
+Step-by-step image build, local runs, registry publishing and server commands: [Docker images guide](docker.md).
+Server configuration starts from [production.env.example](../../deploy/production.env.example) and `compose.production.yaml`.
 Production runs on the course-platform cloud; deploy JupyterHub/workspaces independently on DHBW infrastructure.
 
 | Service | Image/state | Responsibility |

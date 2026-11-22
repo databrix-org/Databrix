@@ -14,3 +14,9 @@ The scoped-documentation pattern is inspired by Streamify; Databrix's canonical 
 `legacy/data` preserves old tracked and ignored working files; it is not included in application image contexts.
 Obsolete tests are archived as historical evidence and replaced by discoverable policy/storage/migration tests.
 Retained archives and third-party license files are excluded from the owned Markdown length rule.
+
+## Container images
+
+Local object storage (`storage`, `local` profile only) uses `pgsty/minio`, a community rebuild of MinIO's AGPLv3 source,
+pinned by digest in `compose.yaml`. Upstream `minio/minio` and `quay.io/minio/minio` images were no longer pullable
+as of 2026-11-22. The service is never started in production, and no MinIO code ships in Databrix images.
