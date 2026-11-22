@@ -28,7 +28,11 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ghcr.io/${{ github.repository_owner }}/kursapp/${{ matrix.image }}
-          # TODO(human): choose the published tag scheme (docker/metadata-action "tags" list).
+          # v1.2.3 -> "1.2.3" (immutable; the value for DATABRIX_VERSION) and "sha-<commit>" for tracing.
+          # No moving tags such as "latest" or "1.2": servers must pin an exact release.
+          tags: |
+            type=semver,pattern={{version}}
+            type=sha
       - uses: docker/build-push-action@v6
         with:
           context: .
