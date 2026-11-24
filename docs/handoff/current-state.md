@@ -91,5 +91,5 @@ Reproduce with the root README, `pnpm verify`, Django `test course`, `pnpm test:
 `scripts/storage_acceptance.py`, and `scripts/container_rehearsal.py --confirm-local-demo`.
 The storage acceptance command requires an explicit isolated test bucket; never run rehearsals against production.
 Implementation is proposed on `vintotan/databrix-platform` for review against `main`.
-Remaining rollout work is tracked in [GitHub issue #2](https://github.com/databrix-org/KursApp/issues/2)
+Remaining rollout work is tracked in [GitHub issue #2](https://github.com/databrix-org/Databrix/issues/2)
 and its seven scoped child issues; merging the implementation does not complete provider/production acceptance.

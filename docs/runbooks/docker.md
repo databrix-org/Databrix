@@ -81,7 +81,7 @@ Inspect a container with `docker logs -f solo-backend`, `docker inspect --format
 ## Deploy prebuilt images to a server
 
 1. Publish: push a tag such as `v1.0.0`; [images.yml](../../.github/workflows/images.yml) builds both runtime images
-   and pushes `ghcr.io/<owner>/kursapp/backend` and `.../web`. Pull requests only build.
+   and pushes `ghcr.io/<owner>/databrix/backend` and `.../web`. Pull requests only build.
 2. Prepare the host: Docker Engine 24+, Compose 2.24.4+, a checkout of the same tag (for Compose files and nginx.conf).
 3. Configure: `cp deploy/production.env.example .env && chmod 600 .env`; replace every `CHANGE` value.
    Set `DATABRIX_VERSION` to the released tag; never deploy `latest`.

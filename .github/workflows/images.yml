@@ -27,7 +27,7 @@ jobs:
       - id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/${{ github.repository_owner }}/kursapp/${{ matrix.image }}
+          images: ghcr.io/${{ github.repository_owner }}/databrix/${{ matrix.image }}
           # v1.2.3 -> "1.2.3" (immutable; the value for DATABRIX_VERSION) and "sha-<commit>" for tracing.
           # No moving tags such as "latest" or "1.2": servers must pin an exact release.
           tags: |
