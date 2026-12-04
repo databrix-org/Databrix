@@ -1,5 +1,5 @@
 // Opt-in: needs the local notebook sandbox (deploy/notebook-sandbox) with signed launches, and the demo
-// courses' lab URL set to http://localhost:8080/jupyterhub/ (same origin, so the lab can be embedded).
+// courses' lab URL set to https://jupyter.localhost:8443/jupyterhub/ (own origin, opened in a new tab).
 //   LAB_E2E=1 pnpm test:e2e -- lab
 import { test, expect } from "@playwright/test";
 import { freshStudent } from "./helpers";
@@ -7,10 +7,11 @@ test.skip(
   !process.env.LAB_E2E,
   "set LAB_E2E=1 with the notebook sandbox running",
 );
-test.use({ baseURL: "http://localhost:8080" }); // the embedded Hub is served under this origin
+// The sandbox Hub uses a self-signed certificate.
+test.use({ baseURL: "http://localhost:8080", ignoreHTTPSErrors: true });
 test.setTimeout(240_000);
 
-test("guided start, notebook in the page, hand in from Jupyter, then compare with the solution", async ({
+test("guided start, notebook in a new tab, hand in from Jupyter, then compare with the solution", async ({
   browser,
   request,
 }) => {
@@ -23,9 +24,10 @@ test("guided start, notebook in the page, hand in from Jupyter, then compare wit
     await v.play();
   });
   await page.getByRole("button", { name: "Work alone" }).click();
-  await page.getByRole("button", { name: "Start notebook" }).click();
-
-  const lab = page.frameLocator('iframe[title="Notebook lab"]');
+  const [lab] = await Promise.all([
+    page.context().waitForEvent("page"),
+    page.getByRole("button", { name: "Open notebook" }).click(),
+  ]);
   await expect(lab.locator(".jp-Notebook").first()).toBeVisible({
     timeout: 150_000,
   });
@@ -56,16 +58,20 @@ test("guided start, notebook in the page, hand in from Jupyter, then compare wit
 
   // Final: a second hand-in is refused with an explanation.
   await page.goto("/en/courses/1");
-  await page.getByRole("button", { name: "Start notebook" }).click();
-  await expect(lab.locator(".jp-Notebook").first()).toBeVisible({
+  await lab.close();
+  const [again] = await Promise.all([
+    page.context().waitForEvent("page"),
+    page.getByRole("button", { name: "Open notebook" }).click(),
+  ]);
+  await expect(again.locator(".jp-Notebook").first()).toBeVisible({
     timeout: 60_000,
   });
-  await lab.getByRole("button", { name: "Hand in" }).first().click();
-  await lab
+  await again.getByRole("button", { name: "Hand in" }).first().click();
+  await again
     .locator(".jp-Dialog")
     .getByRole("button", { name: "Hand in" })
     .click();
-  await expect(lab.getByText(/Already submitted/)).toBeVisible({
+  await expect(again.getByText(/Already submitted/)).toBeVisible({
     timeout: 30_000,
   });
 });

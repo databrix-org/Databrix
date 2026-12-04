@@ -12,7 +12,7 @@ flowchart LR
   Redis --> Worker
   Worker --> Objects[(Private object storage)]
   Browser -->|short lived scoped URLs| Objects
-  Browser -->|signed launch POST, embedded lab| DHBW[DHBW Jupyter environment]
+  Browser -->|signed launch POST, lab in a new tab| DHBW[DHBW Jupyter environment]
   DHBW -->|hand-in with submit token| Django
   DHBW -->|launch token: read-only materials| Django
   DHBW --> HubDB[(Provider Hub database)]

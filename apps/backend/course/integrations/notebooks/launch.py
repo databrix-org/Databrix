@@ -81,17 +81,11 @@ def launch(user, course, group=None):
     if not url:
         return {"status": "unconfigured", "url": None}
     parsed = urlparse(url)
-    # Local development may embed the sandbox Hub under the platform's own http origin (same-origin frame).
-    own_local = (
-        settings.ENVIRONMENT != "production"
-        and parsed.scheme == "http"
-        and parsed.netloc == urlparse(settings.PUBLIC_ORIGIN).netloc
-    )
     if (
-        (parsed.scheme != "https" and not own_local)
+        parsed.scheme != "https"
         or parsed.username
         or parsed.password
-        or (parsed.hostname not in settings.NOTEBOOK_ALLOWED_HOSTS and not own_local)
+        or parsed.hostname not in settings.NOTEBOOK_ALLOWED_HOSTS
     ):
         raise ValidationError(
             "Notebook destination must use HTTPS and an operator-approved host"

@@ -5,18 +5,17 @@ export type LabStatus =
 type Launch = { status: LabStatus; url: string | null; token?: string };
 
 /**
- * Opens the notebook lab. With a signed launch the token is POSTed (never put in a URL), so the Hub logs
- * the user in and opens the workspace straight at the exercise notebook.
- * - `frame`: name of an <iframe> on the page (embedded lab); otherwise a new tab is opened.
+ * Opens the notebook lab in a new tab (Jupyter is hosted independently of Databrix). With a signed launch the
+ * token is POSTed (never put in a URL), so the Hub logs the user in and opens the exercise notebook.
  * Returns the status so callers can explain why nothing opened.
  */
 export async function openNotebookLab(
   courseId: number,
-  options: { team?: number; frame?: string } = {},
+  options: { team?: number } = {},
 ) {
   // Popup blockers only allow windows opened during the click, so a new tab is opened first.
-  const name = options.frame ?? `databrix-lab-${Date.now()}`;
-  const tab = options.frame ? null : window.open("about:blank", name);
+  const name = `databrix-lab-${Date.now()}`;
+  const tab = window.open("about:blank", name);
   if (tab) tab.opener = null;
   try {
     const launch = await mutate<Launch>(
@@ -28,12 +27,7 @@ export async function openNotebookLab(
       return launch.status;
     }
     if (!launch.token) {
-      if (options.frame) {
-        const frame = document.querySelector<HTMLIFrameElement>(
-          `iframe[name="${options.frame}"]`,
-        );
-        if (frame) frame.src = launch.url;
-      } else if (tab) tab.location.href = launch.url;
+      if (tab) tab.location.href = launch.url;
       else window.open(launch.url, "_blank", "noopener,noreferrer");
       return launch.status;
     }
@@ -41,7 +35,7 @@ export async function openNotebookLab(
     form.method = "POST";
     form.action = launch.url;
     // No rel=noopener here: it would make the browser ignore the named tab (opener is already cut above).
-    form.target = options.frame || tab ? name : "_blank";
+    form.target = tab ? name : "_blank";
     form.hidden = true;
     const field = document.createElement("input");
     field.type = "hidden";

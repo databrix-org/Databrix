@@ -1,6 +1,5 @@
 """Local stand-in for the DHBW JupyterHub. Testing only: self-signed TLS, local Docker, Databrix-signed logins."""
 
-import json
 import os
 
 c = get_config()  # noqa: F821 - provided by JupyterHub
@@ -32,10 +31,3 @@ c.DockerSpawner.extra_host_config = {"extra_hosts": {"host.docker.internal": "ho
 c.Spawner.default_url = "/lab"
 c.JupyterHub.hub_ip = "0.0.0.0"
 c.JupyterHub.hub_connect_ip = "hub"
-
-# Embedding in the Databrix course page: only Databrix may frame the Hub and the workspaces
-# (JupyterHub's default for user servers is frame-ancestors 'none').
-frame_ancestors = os.environ.get("DATABRIX_FRAME_ANCESTORS", "'self'")
-frame_policy = {"headers": {"Content-Security-Policy": f"frame-ancestors {frame_ancestors}"}}
-c.JupyterHub.tornado_settings = frame_policy
-c.Spawner.args = [f"--ServerApp.tornado_settings={json.dumps(frame_policy)}"]

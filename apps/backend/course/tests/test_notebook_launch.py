@@ -155,22 +155,3 @@ class NotebookLaunchTests(PlatformCase):
 
         self.assertEqual(safe_segment("../a/b\\c"), "abc")
         self.assertEqual(safe_segment("..."), "untitled")
-
-
-class LocalEmbedTests(PlatformCase):
-    def test_http_lab_only_on_the_own_origin_outside_production(self):
-        from course.integrations.notebooks.launch import launch
-
-        for url, env, ok in (
-            ("http://localhost:8080/jupyterhub/", "development", True),
-            ("http://localhost:8080/jupyterhub/", "production", False),
-            ("http://evil.example/jupyterhub/", "development", False),
-        ):
-            self.course.lab_url = url
-            self.course.save()
-            with override_settings(ENVIRONMENT=env, PUBLIC_ORIGIN="http://localhost:8080", NOTEBOOK_ALLOWED_HOSTS=[]):
-                if ok:
-                    self.assertEqual(launch(self.teacher, self.course)["status"], "ready")
-                else:
-                    with self.assertRaises(Exception):
-                        launch(self.teacher, self.course)

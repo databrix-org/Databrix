@@ -9,10 +9,8 @@ services:
     env_file: [{ path: .env, required: false }]  # DATABRIX_LAUNCH_PUBLIC_KEY (scripts/notebook-keys.sh)
     environment:
       DATABRIX_ISSUER: ${DATABRIX_ISSUER:-http://localhost:8080}
-      # Direct (new tab) and via the Databrix origin (embedded, see deploy/nginx-local.d).
-      DATABRIX_HUB_ORIGIN: https://jupyter.localhost:8443,http://localhost:8080
+      DATABRIX_HUB_ORIGIN: https://jupyter.localhost:8443  # the lab opens in its own tab on this origin
       DATABRIX_API_URL: ${DATABRIX_API_URL:-http://host.docker.internal:8080}
-      DATABRIX_FRAME_ANCESTORS: "'self' http://localhost:8080"  # who may embed the lab
       DOCKER_NETWORK_NAME: databrix-notebook-sandbox_default
     ports: ["127.0.0.1:8443:8443"]
     volumes:

@@ -45,7 +45,8 @@ function message(text, link) {
   if (link) {
     const a = document.createElement("a");
     a.href = link;
-    a.target = "_top"; // leave the embedded lab and open Databrix
+    a.target = "_blank"; // Databrix opens next to the lab; the notebook tab stays open
+    a.rel = "noopener noreferrer";
     a.textContent = T.compare;
     a.style.cssText = "display:inline-block;margin-top:12px;font-weight:600;text-decoration:underline";
     body.node.append(a);

@@ -44,8 +44,8 @@ Browser tests create demo records; this evidence does not establish real deploym
 - Obtain instructor sign-off on imported course content and every relevant feature-parity row.
 - Activate pilot courses and record an observed, schema-compatible rollback rehearsal.
 - DHBW must adopt the Hub launch plugin (or an equivalent) and its public key; only the sandbox runs it today.
-- DHBW must install the `databrix-submit` JupyterLab/server extension and allow framing by the Databrix origin;
-  the embedded lab needs the Hub on the same site over HTTPS (e.g. lab.<domain> next to <domain>).
+- DHBW must install the `databrix-submit` JupyterLab/server extension. The lab opens in its own tab, so the Hub
+  can run on any HTTPS domain, independently of Databrix (branch with the embedded lab: `vintotan/guided-course-lab`).
 
 ## Known operational boundaries
 
@@ -85,8 +85,8 @@ students see materials, staff also see the two model solutions. Dataset ownershi
 Demo course 2 is now "Data Science" (`setup_dev_data` renames the old "Applied Notebook Projects" record).
 Signed one-click launches open shared team servers (DockerSpawner sandbox, jupyter-collaboration) with materials
 pulled by the Hub (missing files only); browser-verified 2026-11-23 incl. live co-editing and 403 across teams. Team 1 = student+student2, Team 2 = student3.
-2026-11-24: course details page, guided start (intro video → alone/team → lab), lab embedded via the local
-same-origin route, flat current-exercise workspace opening its notebook, "Abgeben" JupyterLab extension, final
+2026-11-24: course details page, guided start (intro video → alone/team → lab), lab opened in a new tab on the
+Hub's own origin, flat current-exercise workspace opening its notebook, "Abgeben" JupyterLab extension, final
 hand-ins with student solution comparison; verified by `LAB_E2E=1 pnpm test:e2e -- lab`.
 Dashboard at /{locale} groups courses by level; team lobby (create/join, seats, staff size/lock/assign).
 Shibboleth: own SP + Keycloak test IdP; real SAML login, @lehre allowlist and refusal verified locally 2026-11-23.

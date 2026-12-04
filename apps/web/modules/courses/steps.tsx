@@ -134,7 +134,7 @@ function ModeChoice({
   );
 }
 
-/** The lab inside the course page (named iframe), with a new-tab fallback. */
+/** Opens the lab in its own tab: Jupyter runs on its own server, independent of the learning platform. */
 export function LabPanel({
   course,
   status,
@@ -143,15 +143,11 @@ export function LabPanel({
   status?: LabStatus;
 }) {
   const t = useText(),
-    frame = `databrix-lab-${course.id}`,
-    [started, setStarted] = useState(false),
-    [large, setLarge] = useState(false),
     [message, setMessage] = useState("");
-  const open = async (inFrame: boolean) => {
+  const open = async () => {
     try {
-      if (inFrame) setStarted(true);
-      const result = await openNotebookLab(course.id, inFrame ? { frame } : {});
-      if (result !== "ready") setMessage(t.labLocked);
+      const result = await openNotebookLab(course.id);
+      setMessage(result === "ready" ? "" : t.labLocked);
     } catch (e) {
       setMessage(e instanceof Error ? e.message : String(e));
     }
@@ -168,30 +164,12 @@ export function LabPanel({
     );
   return (
     <div>
-      <div className="mb-3 flex flex-wrap gap-2">
-        {!started && <Button onClick={() => open(true)}>{t.startLab}</Button>}
-        <Button variant="outline" onClick={() => open(false)}>
-          <ExternalLink />
-          {t.openInNewTab}
-        </Button>
-        {started && (
-          <Button variant="ghost" onClick={() => setLarge(!large)}>
-            {large ? t.shrink : t.expand}
-          </Button>
-        )}
-      </div>
+      <Button onClick={open}>
+        <ExternalLink />
+        {t.startLab}
+      </Button>
+      <p className="mt-2 text-xs text-muted-foreground">{t.labTabHint}</p>
       <Notice message={message} />
-      {started && (
-        <>
-          <iframe
-            name={frame}
-            title={t.labFrameTitle}
-            className={`w-full rounded-xl border bg-background ${large ? "h-[92vh]" : "h-[75vh]"}`}
-            allow="clipboard-read; clipboard-write"
-          />
-          <p className="mt-2 text-xs text-muted-foreground">{t.labFrameHint}</p>
-        </>
-      )}
     </div>
   );
 }

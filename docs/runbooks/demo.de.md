@@ -8,13 +8,13 @@ Technische Details: [Docker-Leitfaden](docker.md) · [Notebook-Sandbox](notebook
 
 ```text
 Studierende ──► Databrix-Kursseite (localhost:8080)
-                  │  Kursdetails → Einführungsvideo → allein oder im Team → Notebook (eingebettet)
+                  │  Kursdetails → Einführungsvideo → allein oder im Team → Notebook (neuer Tab)
                   │                                                     │ JupyterHub-Stellvertreter
                   ◄──── „Abgeben“ im Notebook ── Abgabe + Musterlösung ─┘ (DHBW-Rolle)
 ```
 
 - **Databrix** verwaltet Kurse, Zugänge, Abgaben und Noten. Notebooks werden dort nie ausgeführt.
-- **JupyterHub** (später bei der DHBW) führt die Notebooks aus; er erscheint direkt in der Kursseite.
+- **JupyterHub** (später bei der DHBW) führt die Notebooks aus; er läuft unabhängig auf eigener Adresse und öffnet sich in einem neuen Tab.
 - Abgaben sind unveränderliche Kopien und endgültig; danach sehen Studierende die Musterlösung.
 
 ## Vorbereitung (30 Minuten vorher)
@@ -55,11 +55,12 @@ Das Schaubild oben zeigen: Lernplattform und Notebook-Umgebung sind getrennt, wi
 2. Nach dem Video öffnet sich Schritt 2 *Allein oder im Team?*: Die Studentin ist in Team 1 (*Deine Wahl*).
    Erklären: *Allein arbeiten* ergibt einen eigenen, geschlossenen Arbeitsbereich mit eigener Abgabe.
 
-### 4. Notebook in der Kursseite (5 Min.), Fenster B und C
-1. **Notebook starten**: JupyterLab erscheint in der Seite und öffnet direkt `funnel.ipynb`.
+### 4. Notebook im eigenen Tab (5 Min.), Fenster B und C
+1. **Notebook öffnen**: JupyterLab öffnet sich in einem neuen Tab (`jupyter.localhost:8443`) direkt in `funnel.ipynb`.
+   Beim ersten Mal das selbstsignierte Zertifikat im Browser akzeptieren.
    Im Dateibrowser liegen nur Notebooks, `.py`- und CSV-Dateien des aktuellen Projekts (City-Car), keine Ordner.
 2. Erste Zellen ausführen. Die Import-Zelle ist von den Autor:innen gesperrt; gearbeitet wird in `customer_funnel`.
-3. **Fenster C** (`student2`): ebenfalls *Notebook starten*. Änderungen erscheinen live mit Namen der Person.
+3. **Fenster C** (`student2`): ebenfalls *Notebook öffnen*. Änderungen erscheinen live mit Namen der Person.
 4. Erklären: `student3` (Team 2) hat einen eigenen Arbeitsbereich; fremde Teams erhalten 403.
 
 ### 5. Abgeben und vergleichen (4 Min.), Fenster B
@@ -73,8 +74,8 @@ Das Schaubild oben zeigen: Lernplattform und Notebook-Umgebung sind getrennt, wi
 2. **Punkte** und **Feedback** eintragen, **Bewerten**. In Fenster B sind beides sofort sichtbar.
 
 ### 7. Abschluss (1 Min.)
-- Lokal gezeigt: Kursdetails, geführter Start, eingebettetes Labor, Abgabe aus Jupyter, Vergleich, Bewertung.
-- Für die DHBW offen: Hub-Plugin und Abgabe-Erweiterung, gleiche Domain mit HTTPS, Ressourcen, Backups.
+- Lokal gezeigt: Kursdetails, geführter Start, Labor im eigenen Tab, Abgabe aus Jupyter, Vergleich, Bewertung.
+- Für die DHBW offen: Hub-Plugin und Abgabe-Erweiterung, eigene HTTPS-Domain, Ressourcen, Backups.
 
 ## Falls etwas nicht klappt
 
@@ -82,7 +83,7 @@ Das Schaubild oben zeigen: Lernplattform und Notebook-Umgebung sind getrennt, wi
 | --- | --- |
 | Seite lädt nicht | `docker compose ps`; ggf. `docker compose --profile local up -d --wait` |
 | Schritt 2 bleibt gesperrt | Video bis zum Ende laufen lassen (Vorspulen zählt nicht) |
-| Notebook-Bereich bleibt leer | *In neuem Tab öffnen* nutzen; Hub-Log: `docker compose -f deploy/notebook-sandbox/compose.yaml logs --tail=50 hub` |
+| Kein neuer Tab / Zertifikatsfehler | Pop-ups für localhost:8080 erlauben, Zertifikat akzeptieren; Hub-Log: `docker compose -f deploy/notebook-sandbox/compose.yaml logs --tail=50 hub` |
 | Alte Ordner im Arbeitsbereich | Vorbereitung Schritt 3 (Arbeitsordner neu anlegen) |
 | „Lehrperson muss Zugang freigeben“ | Reiter **Benutzer** → ✓; oder `bash scripts/notebook-keys.sh` fehlt |
 | Kein *Abgeben*-Knopf | Sandbox mit `--build` neu starten, dann Vorbereitung Schritt 3 (erster Befehl) |

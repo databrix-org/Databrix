@@ -21,6 +21,3 @@ services:
     image: *web-image
     build: !reset null
     pull_policy: missing
-  proxy:
-    # No local development routes (deploy/nginx-local.d) in production.
-    volumes: !override [./deploy/nginx.conf:/etc/nginx/nginx.conf:ro]

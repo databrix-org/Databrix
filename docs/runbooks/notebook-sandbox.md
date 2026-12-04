@@ -1,15 +1,15 @@
 # Local notebook sandbox (DHBW stand-in)
 
 Databrix never runs notebooks. [deploy/notebook-sandbox](../../deploy/notebook-sandbox/compose.yaml) runs a separate
-JupyterHub that plays DHBW's role, so the guided course start, embedded lab and hand-in can be rehearsed locally.
+JupyterHub that plays DHBW's role, so the guided course start, lab in its own tab and hand-in can be rehearsed locally.
 
 ## What students experience
 
 1. Course page: title and description with the next steps (left); the course card (right) holds the intro video,
    the facts and "what you'll learn". Steps: intro video → *alone or in a team* → notebook below. The lab unlocks
    only after ~90 % of the video actually played. Lessons are not listed on the course page.
-2. *Notebook starten* opens JupyterLab **inside the course page** (new-tab button as fallback), directly in the
-   exercise notebook. The workspace is flat and holds only the **current exercise's** notebooks, `.py` and data
+2. *Notebook öffnen* opens JupyterLab **in a new tab** on the Hub's own HTTPS address, directly in the exercise
+   notebook; the course page stays open. The workspace is flat and holds only the **current exercise's** notebooks, `.py` and data
    files (zip archives are unpacked); no lesson folders, videos or images.
 3. JupyterLab runs in the simple single-document mode without sidebars. The blue **Abgeben** button at the top
    right of the notebook toolbar hands the saved notebook in. Handing in is final; the student then compares
@@ -44,9 +44,9 @@ docker compose -f deploy/notebook-sandbox/compose.yaml up -d --build --wait
 docker compose run --rm backend python manage.py setup_dev_media   # details, intro video, cover, lab URL
 ```
 
-The demo courses use `http://localhost:8080/jupyterhub/`: nginx serves the sandbox Hub under the Databrix origin
-([local route](../../deploy/nginx-local.d/jupyterhub.conf), absent in production), so the embedded lab needs no
-third-party cookies. The Hub allows framing only by `DATABRIX_FRAME_ANCESTORS` (`'self' http://localhost:8080`).
+The demo courses use `https://jupyter.localhost:8443/jupyterhub/` (self-signed: accept the certificate once). The
+Hub is hosted independently of Databrix: it only needs the launch public key and HTTPS access to the Databrix API.
+The variant with the lab embedded in the course page is on branch `vintotan/guided-course-lab`.
 
 ## 3. Instructor settings
 
@@ -56,8 +56,8 @@ per-student confirmation with signed launches; *Benutzer* can block a single stu
 
 ## 4. Check it
 
-1. New student: join *Data Science Foundations*, watch the video, choose *Allein arbeiten*, *Notebook starten*:
-   the frame shows only the Plotly guide notebook.
+1. New student: join *Data Science Foundations*, watch the video, choose *Allein arbeiten*, *Notebook öffnen*:
+   the new tab shows only the Plotly guide notebook.
 2. *Abgeben* → confirm → *Mit Musterlösung vergleichen* → changed cells are marked Δ. A second hand-in is refused.
 3. *Data Science* with `student` + `student2` (team 1): same workspace, live co-editing; `student3` gets 403 there.
 
@@ -78,6 +78,6 @@ volume clears them.
 
 ## What this does and does not prove
 
-Locally verified 2026-11-24: guided start, embedded lab, flat current-exercise workspace, hand-in from JupyterLab,
-finality, solution comparison, isolation. Not proven: DHBW running the plugin and extension, same-site HTTPS hosting
-for the embedded lab, resource limits, backups. See the [handoff](../handoff/current-state.md).
+Locally verified 2026-12-04: guided start, lab in a new tab, flat current-exercise workspace, hand-in from JupyterLab,
+finality, solution comparison, isolation. Not proven: DHBW running the plugin and extension on its own HTTPS
+domain, resource limits, backups. See the [handoff](../handoff/current-state.md).

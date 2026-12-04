@@ -345,7 +345,7 @@ test("a new student joins a course without a key and then sees its lessons", asy
   await page.getByRole("button", { name: "Work alone" }).click();
   await expect(page.getByText("Your choice")).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Start notebook" }),
+    page.getByRole("button", { name: "Open notebook" }),
   ).toBeEnabled();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });

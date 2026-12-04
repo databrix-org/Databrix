@@ -47,8 +47,8 @@ def demo_details(course):
         "pace": demo["pace"],
         "start_date": start,
         "difficulty_level": demo["level"],
-        # Local sandbox Hub under the platform origin, so the lab can be embedded (deploy/nginx-local.d).
-        "lab_url": settings.PUBLIC_ORIGIN.rstrip("/") + "/jupyterhub/",
+        # Local sandbox Hub on its own HTTPS origin: the lab opens in a new tab, hosted independently.
+        "lab_url": "https://jupyter.localhost:8443/jupyterhub/",
     }
     # No end date for the demo: submitting stays open and grading is possible at any time (both depend on it).
     # Earlier seeds set one; clear only that exact seeded value, never an instructor's own date.

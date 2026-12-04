@@ -20,7 +20,7 @@ The API/UI replacements are implemented; local automated evidence and remaining 
 | Teams and capacity | lobby: students create/join/leave, staff size/lock/assign/rename | Lobby/lock/capacity tests; browser lobby + axe |
 | Course levels and dashboard | Beginner/Intermediate/Advanced required on create; dashboard at /{locale} | Level validation tests; browser dashboard + axe |
 | Shibboleth login | own SP (profile `sso`), @lehre allowlist, legacy auto-link | Callback tests; local SAML via test IdP; DHBW registration pending |
-| Notebook image/destination | course/team launch URL; signed launch; lab embedded in the course page | Launch/materials tests; LAB_E2E browser; DHBW gate |
+| Notebook image/destination | course/team launch URL; signed launch; lab opens in a new tab (Hub hosted independently) | Launch/materials tests; LAB_E2E browser; DHBW gate |
 | Course details + guided start | details fields, intro video gate, alone (team of one) or team | test_course_page; browser journey |
 | Traditional exercises | Exercise API; file submission form | Backend manifest validation; instructor review |
 | Notebook exercises | "Abgeben" in JupyterLab (final) or staged upload; one exercise at a time | test_workspace_submit; LAB_E2E |
