@@ -1,0 +1,3 @@
+# IdP metadata trust anchors (public): DFN-AAI signing certificate or DHBW IdP metadata. See docs/runbooks/shibboleth.md.
+*
+!.gitignore

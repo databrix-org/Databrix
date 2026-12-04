@@ -1,0 +1,83 @@
+#!/usr/bin/env python3
+"""Add the current exercise's files, delivered by the Hub, to the flat workspace. Never overwrite or delete.
+
+Incoming layout: manifest.json ({"exercise": title, "files": [{id, name, open}]}) plus files/<id>.
+- Each delivered file is recorded in work/.databrix-received.json and never delivered twice.
+- A name already taken (e.g. starter.ipynb of an earlier exercise) gets the exercise title appended.
+- A delivered .zip is extracted flat (only notebook/Python/data members, size cap) and then removed.
+Prints one JSON line: {"added": n, "open": "<workspace-relative notebook to open or null>"}.
+"""
+
+import json
+import os
+import shutil
+import sys
+import zipfile
+from pathlib import Path
+
+INCOMING = Path(os.environ.get("DATABRIX_INCOMING", Path.home() / ".databrix-incoming"))
+WORKSPACE = Path(os.environ.get("DATABRIX_WORKSPACE", Path.home() / "work"))
+RECORD = WORKSPACE / ".databrix-received.json"
+MAX_UNZIPPED = 2 * 1024**3
+KEEP = {".ipynb", ".py", ".csv", ".json", ".txt", ".xlsx", ".parquet"}
+
+
+def clean(name):
+    """One flat file name: no directories, control characters or leading dots."""
+    name = "".join(ch for ch in Path(name.replace("\\", "/")).name if ch.isprintable()).strip().lstrip(".")
+    return name[:150]
+
+
+def free_name(name, exercise):
+    """The name itself, or "<stem> (<exercise>)<ext>", or with a counter, whichever is still free."""
+    stem, suffix = Path(name).stem, Path(name).suffix
+    candidates = [name, f"{stem} ({exercise}){suffix}"] if exercise else [name]
+    candidates += [f"{stem} ({exercise or 'copy'} {i}){suffix}" for i in range(2, 100)]
+    return next(c for c in candidates if not (WORKSPACE / c).exists())
+
+
+def extract(archive):
+    """Unpack data/notebook members flat next to the other files, then drop the archive itself."""
+    added = 0
+    with zipfile.ZipFile(archive) as z:
+        members = [m for m in z.infolist() if not m.is_dir() and not m.filename.startswith("__MACOSX/")]
+        if sum(m.file_size for m in members) > MAX_UNZIPPED:
+            print(f"databrix-sync: {archive.name} is too large to extract automatically", file=sys.stderr)
+            return 0  # stays as a .zip for the students to handle
+        for m in members:
+            name = clean(m.filename)
+            target = WORKSPACE / name
+            if not name or Path(name).suffix.lower() not in KEEP or target.exists():
+                continue
+            with z.open(m) as src, open(target, "xb") as dst:
+                shutil.copyfileobj(src, dst)
+            added += 1
+    archive.unlink()
+    return added
+
+
+def main():
+    WORKSPACE.mkdir(parents=True, exist_ok=True)
+    manifest = json.loads((INCOMING / "manifest.json").read_text())
+    received = json.loads(RECORD.read_text()) if RECORD.is_file() else {}
+    exercise = clean(manifest.get("exercise") or "")
+    added, opened = 0, None
+    for entry in manifest["files"]:
+        src = INCOMING / "files" / entry["id"]
+        if entry["id"] not in received and src.is_file() and not src.is_symlink():
+            name = free_name(clean(entry["name"]) or "untitled", exercise)
+            shutil.copyfile(src, WORKSPACE / name)
+            received[entry["id"]] = name
+            added += 1
+            if name.lower().endswith(".zip"):
+                added += extract(WORKSPACE / name)
+        if entry.get("open") and entry["id"] in received and (WORKSPACE / received[entry["id"]]).is_file():
+            opened = received[entry["id"]]  # a notebook the students deleted is not reopened
+    RECORD.write_text(json.dumps(received, indent=1))
+    shutil.rmtree(INCOMING, ignore_errors=True)
+    INCOMING.mkdir(exist_ok=True)
+    print(json.dumps({"added": added, "open": opened}))
+
+
+if __name__ == "__main__":
+    main()
