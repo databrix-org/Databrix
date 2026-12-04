@@ -1,0 +1,21 @@
+# LOCAL DHBW IdP STAND-IN ONLY: Keycloak as a SAML identity provider with test @lehre.dhbw-stuttgart.de users.
+# The Databrix Shibboleth SP (compose profile "sso") trusts it via metadata; nothing else is shared.
+#   docker compose -f deploy/sso-sandbox/compose.yaml up -d --wait
+name: databrix-sso-sandbox
+services:
+  idp:
+    image: quay.io/keycloak/keycloak:26.8.1@sha256:3f3c5f8e03c614774b4bd9173b88391fefa4153bfc010d8012d59ad825377332
+    command: [start-dev, --import-realm]
+    environment:
+      KC_HOSTNAME: http://localhost:8445
+      KC_HEALTH_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${IDP_ADMIN_PASSWORD:-local-idp-admin-password}
+    ports: ["127.0.0.1:8445:8080"]
+    volumes: ["./realm-dhbw-test.json:/opt/keycloak/data/import/realm-dhbw-test.json:ro"]
+    healthcheck:
+      test: [CMD-SHELL, "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
