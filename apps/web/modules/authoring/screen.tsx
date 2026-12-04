@@ -3,7 +3,7 @@ import { displayValue } from "@repo/i18n";
 import { useState } from "react";
 import Link from "next/link";
 import { useLocale } from "next-intl";
-import { mutate, type Course, type Lesson } from "@repo/api-client";
+import { mutate, type Asset, type Course, type Lesson } from "@repo/api-client";
 import {
   Tabs,
   TabsList,
@@ -20,7 +20,7 @@ import {
   CardTitle,
 } from "@repo/design-system/components/ui/card";
 import { PageTitle, Loading, Failure, Notice } from "@/components/common";
-import { Form, Field, string } from "@/components/forms";
+import { Form, Field, LevelSelect, string } from "@/components/forms";
 import { useText, useResource } from "@/lib/hooks";
 import { useUser } from "@/components/providers";
 import { RichEditor } from "./editor";
@@ -174,6 +174,47 @@ function LessonEditor({
     </div>
   );
 }
+/** Intro video and cover image: chosen from the course's own accepted files (uploaded below the form). */
+function CourseMediaFields({ course }: { course: Course }) {
+  const t = useText(),
+    files = useResource<Asset[]>(`assets/?course=${course.id}`),
+    own = (files.data ?? []).filter(
+      (a) => a.status === "accepted" && a.category === "course" && !a.lesson,
+    );
+  const select = (
+    name: string,
+    label: string,
+    kind: string,
+    value: string | null,
+  ) => (
+    <div className="space-y-2">
+      <Label htmlFor={name}>{label}</Label>
+      <select
+        id={name}
+        name={name}
+        defaultValue={value ?? ""}
+        key={`${name}-${own.length}`}
+        className="block h-9 w-full rounded-md border bg-background px-3 text-sm"
+      >
+        <option value="">—</option>
+        {own
+          .filter((a) => a.content_type.startsWith(kind))
+          .map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.name}
+            </option>
+          ))}
+      </select>
+    </div>
+  );
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      {select("intro_video", t.introVideo, "video/", course.intro_video)}
+      {select("cover_image", t.coverImage, "image/", course.cover_image)}
+    </div>
+  );
+}
+
 export function Authoring({ id }: { id: number }) {
   const t = useText(),
     locale = useLocale(),
@@ -426,6 +467,15 @@ export function Authoring({ id }: { id: number }) {
                       is_published: d.has("published"),
                       frontend_enabled: d.has("frontend"),
                       lab_url: string(d, "lab_url"),
+                      summary: string(d, "summary"),
+                      learning_outcomes: string(d, "learning_outcomes"),
+                      duration_weeks: string(d, "duration_weeks")
+                        ? Number(string(d, "duration_weeks"))
+                        : null,
+                      weekly_hours: string(d, "weekly_hours"),
+                      pace: string(d, "pace"),
+                      intro_video: string(d, "intro_video") || null,
+                      cover_image: string(d, "cover_image") || null,
                       ...(string(d, "key")
                         ? { enrollment_key: string(d, "key") }
                         : {}),
@@ -441,12 +491,59 @@ export function Authoring({ id }: { id: number }) {
                   name="title"
                   defaultValue={course.title}
                 />
+                <Field
+                  label={t.summaryLabel}
+                  name="summary"
+                  maxLength={300}
+                  defaultValue={course.summary}
+                />
                 <Label htmlFor="description">{t.description}</Label>
                 <Textarea
                   id="description"
                   name="description"
                   defaultValue={course.description}
                 />
+                <Label htmlFor="learning_outcomes">{t.outcomesLabel}</Label>
+                <Textarea
+                  id="learning_outcomes"
+                  name="learning_outcomes"
+                  rows={4}
+                  defaultValue={course.learning_outcomes}
+                />
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <Field
+                    label={
+                      t.duration + " (" + t.weeks.replace("{n} ", "") + ")"
+                    }
+                    name="duration_weeks"
+                    type="number"
+                    min="1"
+                    max="104"
+                    defaultValue={course.duration_weeks ?? ""}
+                  />
+                  <Field
+                    label={t.timeCommitment}
+                    name="weekly_hours"
+                    maxLength={40}
+                    defaultValue={course.weekly_hours}
+                  />
+                  <div className="space-y-2">
+                    <Label htmlFor="pace">{t.pace}</Label>
+                    <select
+                      id="pace"
+                      name="pace"
+                      defaultValue={course.pace}
+                      className="block h-9 w-full rounded-md border bg-background px-3 text-sm"
+                    >
+                      <option value="">—</option>
+                      <option value="self_paced">{t.paces.self_paced}</option>
+                      <option value="instructor_led">
+                        {t.paces.instructor_led}
+                      </option>
+                    </select>
+                  </div>
+                </div>
+                <CourseMediaFields course={course} />
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field
                     label={locale === "de" ? "Beginn" : "Start"}
@@ -468,18 +565,7 @@ export function Authoring({ id }: { id: number }) {
                     max="100"
                     defaultValue={course.max_members}
                   />
-                  <Field
-                    label={
-                      locale === "de"
-                        ? "Schwierigkeit (1–5)"
-                        : "Difficulty (1–5)"
-                    }
-                    name="difficulty_level"
-                    type="number"
-                    min="1"
-                    max="5"
-                    defaultValue={course.difficulty_level}
-                  />
+                  <LevelSelect defaultValue={course.difficulty_level} />
                 </div>
                 <Field
                   label={t.enrollmentKey}
@@ -516,6 +602,15 @@ export function Authoring({ id }: { id: number }) {
                     : "Enable new interface for this course"}
                 </label>
               </Form>
+            )}
+            {course.capabilities.manage && (
+              <section className="mt-10">
+                <h3 className="mb-2 text-lg font-semibold">{t.courseMedia}</h3>
+                <p className="mb-4 text-sm text-muted-foreground">
+                  {t.courseMediaHint}
+                </p>
+                <AssetUpload course={id} />
+              </section>
             )}
           </div>
         </TabsContent>

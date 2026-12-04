@@ -23,6 +23,17 @@ class CourseSerializer(serializers.ModelSerializer):
     )
     capabilities = serializers.SerializerMethodField()
     enrolled = serializers.SerializerMethodField()
+    requires_key = serializers.SerializerMethodField()
+    instructor_name = serializers.SerializerMethodField()
+    lesson_count = serializers.SerializerMethodField()
+    intro_watched = serializers.SerializerMethodField()
+    work_mode = serializers.SerializerMethodField()
+    intro_video = serializers.PrimaryKeyRelatedField(
+        queryset=Asset.objects.all(), allow_null=True, required=False
+    )
+    cover_image = serializers.PrimaryKeyRelatedField(
+        queryset=Asset.objects.all(), allow_null=True, required=False
+    )
 
     class Meta:
         model = Course
@@ -35,14 +46,31 @@ class CourseSerializer(serializers.ModelSerializer):
             "end_date",
             "difficulty_level",
             "max_members",
+            "teams_locked",
             "is_published",
             "frontend_enabled",
             "lab_url",
             "capabilities",
             "enrolled",
+            "requires_key",
             "enrollment_key",
+            "summary",
+            "learning_outcomes",
+            "duration_weeks",
+            "weekly_hours",
+            "pace",
+            "intro_video",
+            "cover_image",
+            "instructor_name",
+            "lesson_count",
+            "intro_watched",
+            "work_mode",
         ]
         read_only_fields = ["instructor"]
+
+    def get_requires_key(self, obj) -> bool:
+        """Whether joining needs a key; the key itself is never sent to students."""
+        return bool(obj.enrollment_key)
 
     @extend_schema_field(contracts.Capabilities)
     def get_capabilities(self, obj) -> dict:
@@ -52,12 +80,64 @@ class CourseSerializer(serializers.ModelSerializer):
     def get_enrolled(self, obj) -> bool:
         return obj.enrollments.filter(student=self.context["request"].user).exists()
 
+    def get_instructor_name(self, obj) -> str:
+        person = obj.instructor
+        return f"{person.first_name} {person.last_name}".strip() if person else ""
+
+    def get_lesson_count(self, obj) -> int:
+        return Lesson.objects.filter(module__course=obj).count()
+
+    def get_intro_watched(self, obj) -> bool:
+        """True once the current student watched the intro video (or when the course has none)."""
+        if not obj.intro_video_id:
+            return True
+        return obj.enrollments.filter(
+            student=self.context["request"].user, intro_watched_at__isnull=False
+        ).exists()
+
+    @extend_schema_field(serializers.ChoiceField(choices=["solo", "team"], allow_null=True))
+    def get_work_mode(self, obj):
+        """How the current student works in this course: alone, in a team, or not decided yet."""
+        group = obj.groups.filter(members=self.context["request"].user).first()
+        return None if group is None else "solo" if group.solo else "team"
+
+    def _course_asset(self, asset, kind):
+        if asset is None:
+            return None
+        if self.instance is None or asset.course_id != self.instance.pk:
+            raise serializers.ValidationError("Upload the file to this course first")
+        if asset.category != "course" or asset.status != "accepted":
+            raise serializers.ValidationError("The file is not accepted yet")
+        if not (asset.content_type or "").startswith(kind + "/"):
+            raise serializers.ValidationError(f"Choose a {kind} file")
+        return asset
+
+    def validate_intro_video(self, asset):
+        return self._course_asset(asset, "video")
+
+    def validate_cover_image(self, asset):
+        return self._course_asset(asset, "image")
+
+    def validate_duration_weeks(self, v):
+        if v is not None and not 1 <= v <= 104:
+            raise serializers.ValidationError("Duration must be 1–104 weeks")
+        return v
+
     def validate_max_members(self, v):
         if v < 1 or v > 100:
             raise serializers.ValidationError("Team limit must be 1–100")
         return v
 
+    def validate_difficulty_level(self, v):
+        """New courses and changes pick Beginner/Intermediate/Advanced; retained legacy values stay readable."""
+        unchanged = self.instance is not None and v == self.instance.difficulty_level
+        if v not in (1, 2, 3) and not unchanged:
+            raise serializers.ValidationError("Choose Beginner (1), Intermediate (2) or Advanced (3)")
+        return v
+
     def validate(self, attrs):
+        if self.instance is None and "difficulty_level" not in attrs:
+            raise serializers.ValidationError({"difficulty_level": "Choose the course level"})
         start = attrs.get("start_date", getattr(self.instance, "start_date", None))
         end = attrs.get("end_date", getattr(self.instance, "end_date", None))
         if start and end and end < start:
@@ -147,7 +227,7 @@ class GroupSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Group
-        fields = ["id", "course", "group_number", "members", "lab_url"]
+        fields = ["id", "course", "group_number", "name", "members", "lab_url"]
         read_only_fields = ["group_number"]
 
     @extend_schema_field(contracts.GroupMember(many=True))

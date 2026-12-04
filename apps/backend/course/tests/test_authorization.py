@@ -173,7 +173,7 @@ class AuthorizationTests(PlatformCase):
             client.post(
                 "/api/v1/session/change/", body, format="json", HTTP_X_CSRFTOKEN=token
             ).status_code,
-            400,
+            403,  # right password, unconfirmed email: told to confirm, not signed in
         )
         EmailAddress.objects.create(
             user=self.student, email=self.student.email, verified=True, primary=True
@@ -288,7 +288,7 @@ class AuthorizationTests(PlatformCase):
         self.teacher.save()
         self.api.force_authenticate(self.teacher)
         response = self.api.post(
-            "/api/v1/courses/", {"title": "Administrator course"}, format="json"
+            "/api/v1/courses/", {"title": "Administrator course", "difficulty_level": 1}, format="json"
         )
         self.assertEqual(response.status_code, 201)
         module = self.api.post(

@@ -74,10 +74,10 @@ export function Support() {
         {r.data?.map((ticket) => (
           <Card key={ticket.id}>
             <CardHeader>
-              <CardTitle>
+              <CardTitle className="min-w-0">
                 <Button
                   variant="link"
-                  className="p-0 text-lg"
+                  className="h-auto max-w-full p-0 text-left text-lg whitespace-normal break-words"
                   onClick={() =>
                     setSelected(selected === ticket.id ? undefined : ticket.id)
                   }

@@ -3,7 +3,10 @@
 Read the [root guide](../AGENTS.md) first.
 
 ## Ownership and entry points
-preflight.sh, local.sh, docker-cli.sh, check_docs.py, storage_acceptance.py, container_rehearsal.py.
+preflight.sh, local.sh, docker-cli.sh, check_docs.py, storage_acceptance.py, container_rehearsal.py,
+notebook-keys.sh (local launch key pair into both git-ignored env files, never printed),
+sso-local.sh (local Shibboleth settings and gateway secret into .env, never printed).
+mail-local.sh (local EMAIL_* settings pointing at the Mailpit container).
 
 ## Contracts and invariants
 Preflight must remain read-only and work without Node/Python. Local helpers must preserve .env/volumes and reject remote Docker/non-local data services. Never default destructive rehearsals to production. Use isolated test resources and retain databases/volumes. Do not print credentials or signed URLs.

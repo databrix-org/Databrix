@@ -1,0 +1,20 @@
+{
+  "name": "databrix-submit",
+  "version": "0.1.0",
+  "description": "Abgeben: hand the open notebook in to Databrix",
+  "license": "UNLICENSED",
+  "main": "lib/index.js",
+  "files": ["lib/*.js"],
+  "dependencies": {
+    "@jupyterlab/apputils": "^4.0.0",
+    "@jupyterlab/services": "^7.0.0",
+    "@lumino/widgets": "^2.0.0"
+  },
+  "devDependencies": {
+    "@jupyterlab/builder": "^4.0.0"
+  },
+  "jupyterlab": {
+    "extension": true,
+    "outputDir": "databrix_submit/labextension"
+  }
+}

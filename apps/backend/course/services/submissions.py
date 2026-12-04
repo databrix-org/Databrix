@@ -1,6 +1,7 @@
 import hashlib
 import mimetypes
 import tempfile
+import uuid
 from pathlib import Path
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -24,6 +25,8 @@ ALLOWED = {
     ".webm",
     ".vtt",
     ".zip",
+    ".xlsx",
+    ".parquet",
     ".npy",
     ".dat",
 }
@@ -79,6 +82,14 @@ def initiate(user, exercise, files, key):
         Group.objects.select_for_update().filter(course=course, members=user).first()
     )
     require(group is not None, "Join a course team first")
+    # Final once handed in: the model solution becomes visible, so no second submission for this exercise.
+    if (
+        not Submission.objects.filter(idempotency_key=key).exists()
+        and Submission.objects.filter(
+            exercise=exercise, group=group, status__in=("validating", "accepted")
+        ).exists()
+    ):
+        raise ValidationError("Already submitted; compare it with the model solution under Submissions")
     if not isinstance(files, list) or not files or len(files) > 20:
         raise ValidationError("Choose between 1 and 20 files")
     if any(
@@ -165,6 +176,19 @@ def finalize(user, sub):
     sub.save(update_fields=["status", "finalized_at", "deadline_date"])
     queue_job("submission", {"submission_id": sub.pk})
     return sub
+
+
+def submit_from_workspace(user, exercise, name, data):
+    """Hand in a notebook pushed by the student's workspace (Hub): same checks and validation as an upload.
+
+    Databrix writes the bytes into the upload slot itself instead of the browser; finalize queues validation.
+    """
+    sub, _ = initiate(user, exercise, [{"name": name, "size": len(data)}], uuid.uuid4())
+    asset = sub.assets.get()
+    client(asset.category).put_object(
+        Bucket=bucket(asset.category), Key=asset.staging_key, Body=data, ContentType=asset.content_type
+    )
+    return finalize(user, sub)
 
 
 def queue_job(kind, payload):

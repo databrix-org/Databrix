@@ -22,9 +22,9 @@ copies only the result and runs as UID 10001. The backend also has a `test` stag
 ## Build the images
 
 ```bash
-docker compose build backend web                  # tags databrix/backend:local and databrix/web:local
+docker compose build backend web
 docker build -f deploy/backend.Dockerfile --target test -t databrix/backend:test .
-docker run --rm databrix/backend:test             # backend tests inside the image (SQLite)
+docker run --rm databrix/backend:test
 docker image ls 'databrix/*'
 ```
 
@@ -38,12 +38,16 @@ docker compose --profile local up -d --wait postgres redis storage
 docker compose run --rm backend python manage.py migrate --noinput
 docker compose run --rm backend python manage.py bootstrap_storage
 docker compose run --rm backend python manage.py setup_dev_data     # demo accounts, development only
+docker compose run --rm backend python manage.py setup_dev_media    # synthetic video/notebook
+docker compose run --rm -v "$PWD/legacy/data:/legacy-data:ro" -e LEGACY_DATA_ROOT=/legacy-data \
+  backend python manage.py setup_demo_materials                     # optional: real course notebooks/data
 docker compose --profile local up -d --wait
 ```
 
 Open <http://localhost:8080/en/login>; the demo password is `DEMO_PASSWORD` from `.env`.
 `--profile local` adds MinIO; without it Compose expects external S3. `--wait` blocks until health checks pass.
 Migrations run as one-off containers (`run --rm`), never in every replica's start command.
+`legacy/` is not in any image; `-v ...:ro` mounts it read-only for that single command only.
 
 ## Everyday Compose commands
 

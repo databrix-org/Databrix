@@ -381,6 +381,51 @@ paths:
               schema:
                 $ref: '#/components/schemas/Message'
           description: ''
+  /api/v1/courses/{id}/intro-watched/:
+    post:
+      operationId: courses_intro_watched_create
+      description: The student watched the intro video; the notebook lab step unlocks.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Ein eindeutiger Ganzzahl-Wert, der Course identifiziert.
+        required: true
+      tags:
+      - courses
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+          description: ''
+  /api/v1/courses/{id}/lobby/:
+    get:
+      operationId: courses_lobby_retrieve
+      description: Teams with members and free seats, plus enrolled students still
+        looking for a team.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Ein eindeutiger Ganzzahl-Wert, der Course identifiziert.
+        required: true
+      tags:
+      - courses
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Lobby'
+          description: ''
   /api/v1/courses/{id}/notebook/:
     get:
       operationId: courses_notebook_retrieve
@@ -434,6 +479,38 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/NotebookAccessResult'
+          description: ''
+  /api/v1/courses/{id}/notebook/launch/:
+    post:
+      operationId: courses_notebook_launch_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Ein eindeutiger Ganzzahl-Wert, der Course identifiziert.
+        required: true
+      tags:
+      - courses
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotebookLaunchRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/NotebookLaunchRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/NotebookLaunchRequestRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotebookLaunch'
           description: ''
   /api/v1/courses/{id}/outline/:
     get:
@@ -574,6 +651,27 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/CourseStudent'
+          description: ''
+  /api/v1/courses/{id}/work-alone/:
+    post:
+      operationId: courses_work_alone_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Ein eindeutiger Ganzzahl-Wert, der Course identifiziert.
+        required: true
+      tags:
+      - courses
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
           description: ''
   /api/v1/groups/:
     get:
@@ -716,6 +814,40 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/groups/{id}/assign/:
+    post:
+      operationId: groups_assign_create
+      description: 'Staff: move an enrolled student into this team (from any other
+        team of the course).'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Ein eindeutiger Ganzzahl-Wert, der Group identifiziert.
+        required: true
+      tags:
+      - groups
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MemberRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MemberRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MemberRequestRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+          description: ''
   /api/v1/groups/{id}/join/:
     post:
       operationId: groups_join_create
@@ -1195,6 +1327,33 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/notebook-hub/materials/:
+    get:
+      operationId: notebook_hub_materials_retrieve
+      tags:
+      - notebook-hub
+      security:
+      - {}
+      responses:
+        '200':
+          description: No response body
+  /api/v1/notebook-hub/materials/{id}/:
+    get:
+      operationId: notebook_hub_materials_retrieve_2
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - notebook-hub
+      security:
+      - {}
+      responses:
+        '200':
+          description: No response body
   /api/v1/schema/:
     get:
       operationId: schema_retrieve
@@ -1417,6 +1576,35 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/session/register/:
+    post:
+      operationId: session_register_create
+      description: 'Self-registration: a pending, inactive student account that an
+        administrator must accept.'
+      tags:
+      - session
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+          description: ''
   /api/v1/session/reset/:
     post:
       operationId: session_reset_create
@@ -1496,7 +1684,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Message'
+                $ref: '#/components/schemas/Verified'
           description: ''
   /api/v1/submissions/:
     get:
@@ -1773,6 +1961,25 @@ paths:
                   $ref: '#/components/schemas/User'
           description: ''
   /api/v1/users/{id}/:
+    post:
+      operationId: users_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - users
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: ''
     patch:
       operationId: users_partial_update
       parameters:
@@ -1787,13 +1994,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/PatchedRoleRequest'
+              $ref: '#/components/schemas/PatchedUserChangeRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/PatchedRoleRequest'
+              $ref: '#/components/schemas/PatchedUserChangeRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/PatchedRoleRequest'
+              $ref: '#/components/schemas/PatchedUserChangeRequest'
       security:
       - cookieAuth: []
       responses:
@@ -1960,6 +2167,9 @@ components:
       - asset
       - content_type
       - url
+    BlankEnum:
+      enum:
+      - ''
     Capabilities:
       type: object
       properties:
@@ -2028,6 +2238,10 @@ components:
           minimum: 0
           format: int64
           description: Maximum number of students allowed in a group (for group exercises)
+        teams_locked:
+          type: boolean
+          description: When set, students can no longer create, join or leave teams;
+            staff can still assign
         is_published:
           type: boolean
         frontend_enabled:
@@ -2046,11 +2260,67 @@ components:
         enrolled:
           type: boolean
           readOnly: true
+        requires_key:
+          type: boolean
+          description: Whether joining needs a key; the key itself is never sent to
+            students.
+          readOnly: true
+        summary:
+          type: string
+          description: One or two sentences under the title
+          maxLength: 300
+        learning_outcomes:
+          type: string
+          description: What students will learn, one point per line
+        duration_weeks:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        weekly_hours:
+          type: string
+          description: Time commitment, e.g. "2-3 hours per week"
+          maxLength: 40
+        pace:
+          oneOf:
+          - $ref: '#/components/schemas/PaceEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        intro_video:
+          type: string
+          format: uuid
+          nullable: true
+        cover_image:
+          type: string
+          format: uuid
+          nullable: true
+        instructor_name:
+          type: string
+          readOnly: true
+        lesson_count:
+          type: integer
+          readOnly: true
+        intro_watched:
+          type: boolean
+          description: True once the current student watched the intro video (or when
+            the course has none).
+          readOnly: true
+        work_mode:
+          nullable: true
+          readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/WorkModeEnum'
+          - $ref: '#/components/schemas/NullEnum'
       required:
       - capabilities
       - enrolled
       - id
       - instructor
+      - instructor_name
+      - intro_watched
+      - lesson_count
+      - requires_key
+      - work_mode
     CourseRequest:
       type: object
       properties:
@@ -2090,6 +2360,10 @@ components:
           minimum: 0
           format: int64
           description: Maximum number of students allowed in a group (for group exercises)
+        teams_locked:
+          type: boolean
+          description: When set, students can no longer create, join or leave teams;
+            staff can still assign
         is_published:
           type: boolean
         frontend_enabled:
@@ -2105,6 +2379,35 @@ components:
           type: string
           writeOnly: true
           maxLength: 100
+        summary:
+          type: string
+          description: One or two sentences under the title
+          maxLength: 300
+        learning_outcomes:
+          type: string
+          description: What students will learn, one point per line
+        duration_weeks:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        weekly_hours:
+          type: string
+          description: Time commitment, e.g. "2-3 hours per week"
+          maxLength: 40
+        pace:
+          oneOf:
+          - $ref: '#/components/schemas/PaceEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        intro_video:
+          type: string
+          format: uuid
+          nullable: true
+        cover_image:
+          type: string
+          format: uuid
+          nullable: true
     CourseStudent:
       type: object
       properties:
@@ -2264,6 +2567,9 @@ components:
           readOnly: true
           nullable: true
           description: Sequential group number starting from 1, automatically assigned
+        name:
+          type: string
+          maxLength: 60
         members:
           type: array
           items:
@@ -2299,6 +2605,9 @@ components:
       properties:
         course:
           type: integer
+        name:
+          type: string
+          maxLength: 60
         lab_url:
           oneOf:
           - type: string
@@ -2431,6 +2740,14 @@ components:
           minLength: 1
       required:
       - key
+    LanguageEnum:
+      enum:
+      - de
+      - en
+      type: string
+      description: |-
+        * `de` - de
+        * `en` - en
     Lesson:
       type: object
       properties:
@@ -2521,6 +2838,81 @@ components:
         * `video` - Video Lesson
         * `reading` - Reading Material
         * `exercise` - Exercise
+    Lobby:
+      type: object
+      properties:
+        team_size:
+          type: integer
+        locked:
+          type: boolean
+        my_team:
+          type: integer
+          nullable: true
+        manage:
+          type: boolean
+        teams:
+          type: array
+          items:
+            $ref: '#/components/schemas/LobbyTeam'
+        looking:
+          type: array
+          items:
+            $ref: '#/components/schemas/LobbyPerson'
+        solo:
+          type: array
+          items:
+            $ref: '#/components/schemas/LobbyPerson'
+      required:
+      - locked
+      - looking
+      - manage
+      - my_team
+      - solo
+      - team_size
+      - teams
+    LobbyPerson:
+      type: object
+      properties:
+        id:
+          type: integer
+        first_name:
+          type: string
+        last_name:
+          type: string
+      required:
+      - first_name
+      - id
+      - last_name
+    LobbyTeam:
+      type: object
+      properties:
+        id:
+          type: integer
+        number:
+          type: integer
+          nullable: true
+        name:
+          type: string
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/LobbyPerson'
+        free:
+          type: integer
+      required:
+      - free
+      - id
+      - members
+      - name
+      - number
+    LocaleEnum:
+      enum:
+      - de
+      - en
+      type: string
+      description: |-
+        * `de` - de
+        * `en` - en
     LoginRequest:
       type: object
       properties:
@@ -2532,6 +2924,8 @@ components:
           type: string
           writeOnly: true
           minLength: 1
+        locale:
+          $ref: '#/components/schemas/LocaleEnum'
       required:
       - email
       - password
@@ -2546,6 +2940,8 @@ components:
         status:
           type: string
         detail:
+          type: string
+        code:
           type: string
     Module:
       type: object
@@ -2645,7 +3041,7 @@ components:
       type: object
       properties:
         status:
-          $ref: '#/components/schemas/NotebookDestinationStatusEnum'
+          $ref: '#/components/schemas/Status9efEnum'
         url:
           type: string
           format: uri
@@ -2653,16 +3049,28 @@ components:
       required:
       - status
       - url
-    NotebookDestinationStatusEnum:
+    NotebookLaunch:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/Status9efEnum'
+        url:
+          type: string
+          format: uri
+          nullable: true
+        token:
+          type: string
+      required:
+      - status
+      - url
+    NotebookLaunchRequestRequest:
+      type: object
+      properties:
+        team:
+          type: integer
+    NullEnum:
       enum:
-      - pending
-      - unconfigured
-      - ready
-      type: string
-      description: |-
-        * `pending` - pending
-        * `unconfigured` - unconfigured
-        * `ready` - ready
+      - null
     Outline:
       type: object
       properties:
@@ -2677,6 +3085,14 @@ components:
       required:
       - lessons
       - modules
+    PaceEnum:
+      enum:
+      - self_paced
+      - instructor_led
+      type: string
+      description: |-
+        * `self_paced` - Self-paced
+        * `instructor_led` - Instructor-led
     PatchedCourseRequest:
       type: object
       properties:
@@ -2716,6 +3132,10 @@ components:
           minimum: 0
           format: int64
           description: Maximum number of students allowed in a group (for group exercises)
+        teams_locked:
+          type: boolean
+          description: When set, students can no longer create, join or leave teams;
+            staff can still assign
         is_published:
           type: boolean
         frontend_enabled:
@@ -2731,11 +3151,43 @@ components:
           type: string
           writeOnly: true
           maxLength: 100
+        summary:
+          type: string
+          description: One or two sentences under the title
+          maxLength: 300
+        learning_outcomes:
+          type: string
+          description: What students will learn, one point per line
+        duration_weeks:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        weekly_hours:
+          type: string
+          description: Time commitment, e.g. "2-3 hours per week"
+          maxLength: 40
+        pace:
+          oneOf:
+          - $ref: '#/components/schemas/PaceEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        intro_video:
+          type: string
+          format: uuid
+          nullable: true
+        cover_image:
+          type: string
+          format: uuid
+          nullable: true
     PatchedGroupRequest:
       type: object
       properties:
         course:
           type: integer
+        name:
+          type: string
+          maxLength: 60
         lab_url:
           oneOf:
           - type: string
@@ -2814,11 +3266,8 @@ components:
         last_name:
           type: string
           minLength: 1
-    PatchedRoleRequest:
-      type: object
-      properties:
-        role:
-          $ref: '#/components/schemas/RoleRoleEnum'
+        language:
+          $ref: '#/components/schemas/LanguageEnum'
     PatchedTicketRequest:
       type: object
       properties:
@@ -2840,6 +3289,15 @@ components:
         resolution_notes:
           type: string
           nullable: true
+    PatchedUserChangeRequest:
+      type: object
+      description: 'Administrator change: a new role, or the instructor permission
+        to review registrations.'
+      properties:
+        role:
+          $ref: '#/components/schemas/UserChangeRoleEnum'
+        can_review_registrations:
+          type: boolean
     RecipientsEnum:
       enum:
       - all
@@ -2852,6 +3310,33 @@ components:
         * `students` - students
         * `instructors` - instructors
         * `selected` - selected
+    RegisterRequest:
+      type: object
+      properties:
+        first_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        last_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        email:
+          type: string
+          format: email
+          minLength: 1
+          maxLength: 255
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+        locale:
+          $ref: '#/components/schemas/LocaleEnum'
+      required:
+      - email
+      - first_name
+      - last_name
+      - password
     ResetConfirmRequest:
       type: object
       properties:
@@ -2874,16 +3359,6 @@ components:
           minLength: 1
       required:
       - email
-    RoleRoleEnum:
-      enum:
-      - student
-      - instructor
-      - admin
-      type: string
-      description: |-
-        * `student` - student
-        * `instructor` - instructor
-        * `admin` - admin
     Session:
       type: object
       properties:
@@ -2931,6 +3406,20 @@ components:
       description: |-
         * `owner` - owner
         * `instructor` - instructor
+    Status9efEnum:
+      enum:
+      - pending
+      - intro
+      - choose
+      - unconfigured
+      - ready
+      type: string
+      description: |-
+        * `pending` - pending
+        * `intro` - intro
+        * `choose` - choose
+        * `unconfigured` - unconfigured
+        * `ready` - ready
     Submission:
       type: object
       properties:
@@ -3178,7 +3667,15 @@ components:
           type: boolean
         is_instructor:
           type: boolean
+        language:
+          $ref: '#/components/schemas/LanguageEnum'
+        can_review_registrations:
+          type: boolean
         is_active:
+          type: boolean
+        approval_pending:
+          type: boolean
+        email_verified:
           type: boolean
       required:
       - email
@@ -3187,6 +3684,38 @@ components:
       - is_admin
       - is_instructor
       - last_name
+    UserChangeRoleEnum:
+      enum:
+      - student
+      - instructor
+      - admin
+      type: string
+      description: |-
+        * `student` - student
+        * `instructor` - instructor
+        * `admin` - admin
+    Verified:
+      type: object
+      properties:
+        status:
+          type: string
+        email:
+          type: string
+          format: email
+        approval_pending:
+          type: boolean
+      required:
+      - approval_pending
+      - email
+      - status
+    WorkModeEnum:
+      enum:
+      - solo
+      - team
+      type: string
+      description: |-
+        * `solo` - solo
+        * `team` - team
   securitySchemes:
     cookieAuth:
       type: apiKey

@@ -17,6 +17,20 @@ Retained archives and third-party license files are excluded from the owned Mark
 
 ## Container images
 
+Local mail capture (`mailpit`, `local` profile only) uses `axllent/mailpit` v1.34.0 (MIT), pinned by digest, version
+check disabled; it is never started in production.
 Local object storage (`storage`, `local` profile only) uses `pgsty/minio`, a community rebuild of MinIO's AGPLv3 source,
 pinned by digest in `compose.yaml`. Upstream `minio/minio` and `quay.io/minio/minio` images were no longer pullable
 as of 2026-11-22. The service is never started in production, and no MinIO code ships in Databrix images.
+
+The notebook sandbox (local only) uses `jupyterhub/jupyterhub` and `quay.io/jupyter/scipy-notebook` (BSD-3-Clause),
+pinned by digest, plus `dockerspawner`, `jupyter-collaboration` and `plotly` from PyPI. The `databrix-submit` extension
+is built in a throwaway stage with conda-forge `nodejs` 22, `@jupyterlab/builder` 4 and `hatchling` 1.27.0.
+Local mail capture and these sandbox images never ship in Databrix images.
+
+## Retained course datasets
+
+`setup_demo_materials` copies the Plotly Express guide and the Ringvorlesung City-Car and Daimler Truck
+projects from `legacy/data` into private demo-course buckets (enrolled users only; solutions staff-only until a team's final hand-in).
+Their ownership and licence terms are **unrecorded**. The Daimler Truck tables (e.g. `vedoc_asa.csv`) look
+like partner data. Confirm the rights holder and permitted use before production import or external showing.

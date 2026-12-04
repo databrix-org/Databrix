@@ -117,7 +117,7 @@ scripts/                     Preflight, local setup, documentation and recovery 
 - [Docker images: build, run locally, publish, deploy](docs/runbooks/docker.md)
 - [Local notebook sandbox](docs/runbooks/notebook-sandbox.md) · [Demo-Anleitung (Deutsch)](docs/runbooks/demo.de.md)
 - [Database migration](docs/runbooks/database.md) · [Private storage and submissions](docs/runbooks/storage.md)
-- [Authentication and notebook access](docs/runbooks/authentication.md)
+- [Authentication and notebook access](docs/runbooks/authentication.md) · [Shibboleth login (DHBW)](docs/runbooks/shibboleth.md)
 - [Backup/recovery](docs/runbooks/recovery.md) · [Rollout/rollback](docs/runbooks/rollout.md) · [Troubleshooting](docs/runbooks/troubleshooting.md)
 - [Feature parity](docs/reference/feature-parity.md) · [Implementation and verification handoff](docs/handoff/current-state.md)
 

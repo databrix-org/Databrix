@@ -1,0 +1,12 @@
+{
+  "@jupyterlab/notebook-extension:tracker": {
+    "autoStartDefaultKernel": true
+  },
+  "@jupyterlab/apputils-extension:notification": {
+    "fetchNews": "false",
+    "checkForUpdates": false
+  },
+  "@jupyterlab/application-extension:shell": {
+    "startMode": "single"
+  }
+}

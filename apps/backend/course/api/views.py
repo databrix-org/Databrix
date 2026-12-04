@@ -38,7 +38,7 @@ from course.policies.access import (
     assessment_open,
 )
 from course.services import enrollment, submissions, grading
-from course.integrations.notebooks.launch import launch
+from course.integrations.notebooks.launch import has_access, launch, issue_launch
 from course.integrations.storage.client import download_url
 from . import contracts
 from .serializers import (
@@ -139,6 +139,60 @@ class CourseViewSet(viewsets.ModelViewSet):
     def notebook(self, request, pk=None):
         return Response(launch(request.user, self.get_object()))
 
+    @extend_schema(request=contracts.NotebookLaunchRequest, responses=contracts.NotebookLaunch)
+    @action(detail=True, methods=["post"], url_path="notebook/launch")
+    def notebook_launch(self, request, pk=None):
+        body = contracts.NotebookLaunchRequest(data=request.data)
+        body.is_valid(raise_exception=True)
+        return Response(issue_launch(request.user, self.get_object(), body.validated_data.get("team")))
+
+    @extend_schema(responses=contracts.Lobby)
+    @action(detail=True)
+    def lobby(self, request, pk=None):
+        """Teams with members and free seats, plus enrolled students still looking for a team."""
+        c = self.get_object()
+        require(learns(request.user, c))
+        person = ("id", "first_name", "last_name")
+        teams = Group.objects.filter(course=c).prefetch_related("members").order_by("group_number")
+        in_team = set()
+        rows = []
+        solo = []
+        for g in teams:
+            members = list(g.members.order_by("first_name", "last_name").values(*person))
+            in_team.update(m["id"] for m in members)
+            if g.solo:  # working alone: listed, but not a team anyone can join
+                solo.extend(members)
+                continue
+            rows.append({"id": g.id, "number": g.group_number, "name": g.name, "members": members,
+                         "free": max(c.max_members - len(members), 0)})
+        looking = (
+            get_user_model().objects.filter(enrollments__course=c).exclude(pk__in=in_team)
+            .order_by("first_name", "last_name").values(*person)
+        )
+        mine = next((t["id"] for t in rows if any(m["id"] == request.user.pk for m in t["members"])), None)
+        return Response({"team_size": c.max_members, "locked": c.teams_locked, "my_team": mine,
+                         "manage": manages(request.user, c), "teams": rows, "looking": list(looking),
+                         "solo": solo})
+
+    @extend_schema(request=None, responses=contracts.Message)
+    @action(detail=True, methods=["post"], url_path="work-alone")
+    def work_alone(self, request, pk=None):
+        c = self.get_object()
+        require(learns(request.user, c))
+        enrollment.work_alone(request.user, c)
+        return Response({"status": "solo"})
+
+    @extend_schema(request=None, responses=contracts.Message)
+    @action(detail=True, methods=["post"], url_path="intro-watched")
+    def intro_watched(self, request, pk=None):
+        """The student watched the intro video; the notebook lab step unlocks."""
+        c = self.get_object()
+        e = get_object_or_404(Enrollment, course=c, student=request.user)
+        if e.intro_watched_at is None:
+            e.intro_watched_at = timezone.now()
+            e.save(update_fields=["intro_watched_at"])
+        return Response({"status": "watched"})
+
     @extend_schema(
         request=contracts.NotebookAccessRequest,
         responses=inline_serializer(
@@ -216,17 +270,18 @@ class CourseViewSet(viewsets.ModelViewSet):
     def students(self, request, pk=None):
         c = self.get_object()
         require(is_staff(request.user, c))
-        return Response(
-            list(
-                c.enrollments.values(
-                    "student_id",
-                    "student__first_name",
-                    "student__last_name",
-                    "student__email",
-                    "notebook_access__confirmed",
-                )
+        rows = list(
+            c.enrollments.values(
+                "student_id",
+                "student__first_name",
+                "student__last_name",
+                "student__email",
+                "notebook_access__confirmed",
             )
         )
+        for row in rows:  # effective access, so instructors see what students actually get
+            row["notebook_access__confirmed"] = has_access(row["notebook_access__confirmed"])
+        return Response(rows)
 
     @extend_schema(responses=contracts.GroupStatistics(many=True))
     @action(detail=True)
@@ -387,43 +442,66 @@ class GroupViewSet(viewsets.ModelViewSet):
             course__in=learned_courses(self.request.user)
         ).order_by("course_id", "group_number")
 
-    def perform_create(self, serializer):
-        require(manages(self.request.user, serializer.validated_data["course"]))
-        serializer.save()
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        course = serializer.validated_data["course"]
+        name = serializer.validated_data.get("name", "")
+        if manages(request.user, course):
+            group = serializer.save()
+        else:
+            require(learns(request.user, course))
+            group = enrollment.create_team(request.user, course, name)
+        return Response(self.get_serializer(group).data, status=201)
 
     def perform_update(self, serializer):
-        require(manages(self.request.user, serializer.instance.course))
-        require(
-            serializer.validated_data.get("course", serializer.instance.course)
-            == serializer.instance.course
-        )
+        group = serializer.instance
+        require(serializer.validated_data.get("course", group.course) == group.course)
+        if not manages(self.request.user, group.course):
+            # Members may rename their own open team; everything else is staff-only.
+            require(
+                set(serializer.validated_data) <= {"name"}
+                and group.members.filter(pk=self.request.user.pk).exists()
+                and not group.course.teams_locked
+            )
         serializer.save()
 
     def perform_destroy(self, instance):
         require(manages(self.request.user, instance.course))
         instance.delete()
 
+    def _target(self, request, group):
+        staff = manages(request.user, group.course)
+        if request.data.get("user_id"):
+            require(staff)
+            return get_object_or_404(get_user_model(), pk=request.data["user_id"]), staff
+        return request.user, staff
+
     @extend_schema(request=contracts.MemberRequest, responses=contracts.Message)
     @action(detail=True, methods=["post"])
     def join(self, request, pk=None):
         group = self.get_object()
-        target = request.user
-        if request.data.get("user_id"):
-            require(manages(request.user, group.course))
-            target = get_object_or_404(get_user_model(), pk=request.data["user_id"])
-        enrollment.join(target, group)
+        target, staff = self._target(request, group)
+        enrollment.join(target, group, staff=staff)
         return Response({"status": "joined"})
 
     @extend_schema(request=contracts.MemberRequest, responses=contracts.Message)
     @action(detail=True, methods=["post"])
     def leave(self, request, pk=None):
         group = self.get_object()
-        target = request.user
-        if request.data.get("user_id"):
-            require(manages(request.user, group.course))
-            target = get_object_or_404(get_user_model(), pk=request.data["user_id"])
-        enrollment.leave(target, group)
+        target, staff = self._target(request, group)
+        enrollment.leave(target, group, staff=staff)
         return Response({"status": "removed"})
+
+    @extend_schema(request=contracts.MemberRequest, responses=contracts.Message)
+    @action(detail=True, methods=["post"])
+    def assign(self, request, pk=None):
+        """Staff: move an enrolled student into this team (from any other team of the course)."""
+        group = self.get_object()
+        require(manages(request.user, group.course))
+        target = get_object_or_404(get_user_model(), pk=request.data.get("user_id"))
+        enrollment.move(target, group)
+        return Response({"status": "assigned"})
 
 
 class SubmissionViewSet(viewsets.ReadOnlyModelViewSet):

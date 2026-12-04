@@ -21,6 +21,12 @@ They require development settings, database `databrix` on service `postgres`, in
 and a localhost public origin. For external infrastructure, follow the [deployment guide](deployment.md).
 If an existing local database contains non-demo accounts, use `rebuild`; setup's demo seeding refuses to alter it.
 
+## Local email (Mailpit)
+
+All outgoing mail (email confirmation, password reset, invitations, admin notices) lands in Mailpit, never a real
+inbox: <http://localhost:8025>. An older `.env` that still prints mail to the console is switched once with
+`bash scripts/mail-local.sh`, then `docker compose --profile local up -d --wait`. The inbox empties on restart.
+
 ## Equivalent manual first-run commands
 
 These are the individual steps performed by `setup`. Use the default local example for a fresh demo environment.
@@ -36,6 +42,9 @@ docker compose run --rm backend python manage.py migrate --noinput
 docker compose run --rm backend python manage.py bootstrap_storage
 docker compose run --rm backend python manage.py setup_dev_data
 docker compose run --rm backend python manage.py setup_dev_media
+# Optional: Plotly guide + Ringvorlesung projects from legacy/data (read-only mount, development only)
+docker compose run --rm -v "$PWD/legacy/data:/legacy-data:ro" -e LEGACY_DATA_ROOT=/legacy-data \
+  backend python manage.py setup_demo_materials
 docker compose --profile local up -d --wait
 ```
 

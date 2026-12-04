@@ -5,7 +5,7 @@
 | Login rejected | CSRF cookie/origin, verified EmailAddress, active user | Verify email or correct origin; do not bypass CSRF |
 | Institutional login unavailable | SSO_ENABLED, gateway, secret/nonce | Complete restricted gateway integration |
 | Existing SSO user gets 409 | Identity mapping | Operator-reviewed link_identity; preserve user ID |
-| Lab access pending | Enrollment NotebookAccess and provider account | Operator confirms access after DHBW setup |
+| Lab access pending | Blocked enrollment (course Benutzer tab) or no launch key (plain link) | Unblock (✓), or configure signed launch / confirm after DHBW setup |
 | Lab URL rejected | HTTPS URL and NOTEBOOK_ALLOWED_HOSTS | Correct the exact configured host |
 | Browser upload fails | CORS, public endpoint, content type, URL expiry | Request a new staging URL; retain original export |
 | Submission validating | Worker, broker, Job row, storage health | Restore dependencies and redispatch durable jobs |

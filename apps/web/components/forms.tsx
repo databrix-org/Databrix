@@ -57,3 +57,33 @@ export function Form({
 export function string(data: FormData, key: string) {
   return String(data.get(key) || "");
 }
+
+/** Course level: Beginner/Intermediate/Advanced; a retained legacy value stays selectable. */
+export function LevelSelect({ defaultValue }: { defaultValue?: number }) {
+  const t = useText(),
+    id = useId();
+  return (
+    <div className="space-y-2">
+      <Label htmlFor={id}>{t.level}</Label>
+      <select
+        id={id}
+        name="difficulty_level"
+        required
+        defaultValue={defaultValue ?? ""}
+        className="block h-9 w-full rounded-md border bg-background px-3 text-sm"
+      >
+        <option value="" disabled>
+          —
+        </option>
+        {t.levels.map((label, i) => (
+          <option key={label} value={i + 1}>
+            {label}
+          </option>
+        ))}
+        {defaultValue && defaultValue > 3 && (
+          <option value={defaultValue}>{t.otherLevel}</option>
+        )}
+      </select>
+    </div>
+  );
+}

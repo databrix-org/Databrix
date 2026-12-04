@@ -1,19 +1,33 @@
 # Local DHBW JupyterHub stand-in: a separate Compose project with its own network and volumes.
-# Databrix only links to it; nothing here is shared with the course platform stack.
+# Databrix reaches it only through the browser (signed launch); the Hub pulls materials over HTTP.
 #   docker compose -f deploy/notebook-sandbox/compose.yaml up -d --build --wait
 name: databrix-notebook-sandbox
 services:
   hub:
     image: databrix/notebook-sandbox:local
     build: .
+    env_file: [{ path: .env, required: false }]  # DATABRIX_LAUNCH_PUBLIC_KEY (scripts/notebook-keys.sh)
     environment:
-      SANDBOX_PASSWORD: ${SANDBOX_PASSWORD:-local-notebook-password}
+      DATABRIX_ISSUER: ${DATABRIX_ISSUER:-http://localhost:8080}
+      # Direct (new tab) and via the Databrix origin (embedded, see deploy/nginx-local.d).
+      DATABRIX_HUB_ORIGIN: https://jupyter.localhost:8443,http://localhost:8080
+      DATABRIX_API_URL: ${DATABRIX_API_URL:-http://host.docker.internal:8080}
+      DATABRIX_FRAME_ANCESTORS: "'self' http://localhost:8080"  # who may embed the lab
+      DOCKER_NETWORK_NAME: databrix-notebook-sandbox_default
     ports: ["127.0.0.1:8443:8443"]
     volumes:
       - hub_state:/srv/jupyterhub/state
-      - hub_work:/srv/jupyterhub/work
+      # Root-equivalent access to local Docker so the Hub can start workspace containers. Sandbox only.
+      - /var/run/docker.sock:/var/run/docker.sock
+    extra_hosts: ["host.docker.internal:host-gateway"]
     init: true
     restart: unless-stopped
+    depends_on: { singleuser-image: { condition: service_completed_successfully } }
+  # Build-only service: produces the workspace image the Hub starts per team.
+  singleuser-image:
+    image: databrix/notebook-singleuser:local
+    build: singleuser
+    command: ["true"]
+    restart: "no"
 volumes:
   hub_state:
-  hub_work:

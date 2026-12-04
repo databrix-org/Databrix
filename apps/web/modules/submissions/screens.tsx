@@ -105,6 +105,12 @@ export function SubmissionDetail({ id }: { id: number }) {
   if (r.error) return <Failure error={r.error} retry={r.reload} />;
   if (!s) return <Loading />;
   const canGrade = s.can_grade;
+  // Students only receive model solutions after their final submission (server policy).
+  const solutions =
+    refs.data?.filter(
+      (a) => a.category === "assessment" && a.status === "accepted",
+    ) ?? [];
+  const mine = s.assets.find((a) => a.name.endsWith(".ipynb"));
   return (
     <>
       <PageTitle
@@ -160,7 +166,21 @@ export function SubmissionDetail({ id }: { id: number }) {
               </Button>
             ))}
       </div>
-      {canGrade && (
+      {!canGrade && s.status === "accepted" && mine && solutions.length > 0 && (
+        <section className="my-6 rounded-lg border p-5">
+          <h2 className="mb-2 text-xl font-semibold">{t.compareTitle}</h2>
+          <p className="mb-4 text-sm text-muted-foreground">{t.compareHint}</p>
+          <Button
+            onClick={() => {
+              setPreview(mine.id);
+              setCompare(solutions[0].id);
+            }}
+          >
+            {t.compareWithSolution}
+          </Button>
+        </section>
+      )}
+      {(canGrade || solutions.length > 1) && (
         <div className="mb-5 max-w-sm">
           <Label htmlFor="compare">{t.reference}</Label>
           <select

@@ -5,7 +5,7 @@ from django.utils import timezone
 from django.core import signing
 from allauth.account.models import EmailAddress
 from course.models import Invitation, Identity, CustomUserModel, Enrollment
-from .base import PlatformCase
+from .base import PlatformCase, sso_state
 
 
 class AccountTests(PlatformCase):
@@ -106,8 +106,7 @@ class AccountTests(PlatformCase):
         Identity.objects.create(
             user=self.student, issuer="institution", subject="stable-subject"
         )
-        self.client.get("/auth/institutional/login/")
-        nonce = self.client.session["sso_nonce"]
+        nonce = sso_state(self.client.get("/auth/institutional/login/"))
         r = self.client.get(
             "/auth/institutional/callback/",
             {"state": nonce},

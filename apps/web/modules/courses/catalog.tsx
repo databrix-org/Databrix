@@ -1,24 +1,20 @@
 "use client";
-import Link from "next/link";
 import { useLocale } from "next-intl";
 import { useState } from "react";
-import { BookOpen, ArrowUpRight } from "lucide-react";
 import { type Course, mutate } from "@repo/api-client";
 import { Button } from "@repo/design-system/components/ui/button";
-import { Badge } from "@repo/design-system/components/ui/badge";
 import {
   Card,
+  CardContent,
   CardHeader,
   CardTitle,
-  CardDescription,
-  CardContent,
-  CardFooter,
 } from "@repo/design-system/components/ui/card";
 import { Input } from "@repo/design-system/components/ui/input";
 import { useResource, useText } from "@/lib/hooks";
 import { useUser } from "@/components/providers";
-import { PageTitle, Loading, Failure, Notice } from "@/components/common";
-import { Form, Field, string } from "@/components/forms";
+import { PageTitle, Loading, Failure } from "@/components/common";
+import { Form, Field, LevelSelect, string } from "@/components/forms";
+import { LevelSections } from "./dashboard";
 export function Catalog() {
   const t = useText(),
     locale = useLocale(),
@@ -41,6 +37,7 @@ export function Catalog() {
                 await mutate("courses/", {
                   title: string(d, "title"),
                   description: string(d, "description"),
+                  difficulty_level: Number(string(d, "difficulty_level")),
                 });
                 setCreate(false);
                 await r.reload();
@@ -48,6 +45,7 @@ export function Catalog() {
             >
               <Field name="title" label={t.title} required />
               <Field name="description" label={t.description} />
+              <LevelSelect />
             </Form>
           </CardContent>
         </Card>
@@ -64,41 +62,11 @@ export function Catalog() {
       ) : !r.data ? (
         <Loading />
       ) : (
-        <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
-          {r.data
-            .filter((c) => c.title.toLowerCase().includes(search.toLowerCase()))
-            .map((c) => (
-              <Card key={c.id} className="overflow-hidden">
-                <div className="flex h-28 items-end justify-between bg-primary/5 p-6">
-                  <BookOpen className="size-8 text-primary" />
-                  <Badge variant="secondary">
-                    {c.is_published ? t.published : t.draft}
-                  </Badge>
-                </div>
-                <CardHeader>
-                  <CardTitle className="text-xl">{c.title}</CardTitle>
-                  <CardDescription className="line-clamp-3">
-                    {c.description}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="text-sm text-muted-foreground">
-                  {c.start_date} {c.end_date && `— ${c.end_date}`}
-                </CardContent>
-                <CardFooter className="mt-auto">
-                  <Button
-                    asChild
-                    variant="outline"
-                    className="w-full justify-between"
-                  >
-                    <Link href={`/${locale}/courses/${c.id}`}>
-                      {t.courseHome}
-                      <ArrowUpRight />
-                    </Link>
-                  </Button>
-                </CardFooter>
-              </Card>
-            ))}
-        </div>
+        <LevelSections
+          courses={r.data.filter((c) =>
+            c.title.toLowerCase().includes(search.toLowerCase()),
+          )}
+        />
       )}
     </>
   );
@@ -112,19 +80,36 @@ export function Enroll({
 }) {
   const t = useText();
   return (
-    <div className="my-8 max-w-md">
-      <Notice message={t.enroll} />
-      <Form
-        label={t.enroll}
-        onSubmit={async (d) => {
-          await mutate(`courses/${course.id}/enroll/`, {
-            key: string(d, "key"),
-          });
-          onDone();
-        }}
-      >
-        <Field name="key" label={t.enrollmentKey} type="password" />
-      </Form>
-    </div>
+    <Card className="my-8 max-w-lg">
+      <CardHeader>
+        <CardTitle>
+          <h2>{t.joinCourse}</h2>
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <p className="mb-5 text-sm text-muted-foreground">
+          {course.requires_key ? t.joinCourseKeyText : t.joinCourseText}
+        </p>
+        <Form
+          label={t.joinCourse}
+          onSubmit={async (d) => {
+            await mutate(`courses/${course.id}/enroll/`, {
+              key: string(d, "key"),
+            });
+            onDone();
+          }}
+        >
+          {course.requires_key && (
+            <Field
+              name="key"
+              label={t.enrollmentKey}
+              type="password"
+              autoComplete="off"
+              required
+            />
+          )}
+        </Form>
+      </CardContent>
+    </Card>
   );
 }

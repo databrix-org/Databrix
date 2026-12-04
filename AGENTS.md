@@ -6,6 +6,8 @@ Read the nearest nested AGENTS.md before changing an app, package, or module.
 - Django owns PostgreSQL, authentication, policies, grades, and submission metadata.
 - Next.js consumes the versioned API. Never connect it directly to PostgreSQL.
 - DHBW owns Jupyter servers, Hub database, kernels, and working folders.
+- Databrix signs short-lived lab launches and serves read-only materials; the Hub pulls them and pushes hand-ins
+  ("Abgeben" in JupyterLab). Never write into or read workspaces.
 - Accepted notebooks are private object-storage artifacts, never workspace mounts.
 - Preserve existing model IDs, password hashes, migrations, files, and assessments.
 

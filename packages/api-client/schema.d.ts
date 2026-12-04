@@ -196,6 +196,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/courses/{id}/intro-watched/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description The student watched the intro video; the notebook lab step unlocks. */
+        post: operations["courses_intro_watched_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{id}/lobby/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Teams with members and free seats, plus enrolled students still looking for a team. */
+        get: operations["courses_lobby_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/courses/{id}/notebook/": {
         parameters: {
             query?: never;
@@ -222,6 +256,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["courses_notebook_access_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{id}/notebook/launch/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["courses_notebook_launch_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -292,6 +342,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/courses/{id}/work-alone/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["courses_work_alone_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/groups/": {
         parameters: {
             query?: never;
@@ -322,6 +388,23 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["groups_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/groups/{id}/assign/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Staff: move an enrolled student into this team (from any other team of the course). */
+        post: operations["groups_assign_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/groups/{id}/join/": {
@@ -484,6 +567,38 @@ export interface paths {
         patch: operations["modules_partial_update"];
         trace?: never;
     };
+    "/api/v1/notebook-hub/materials/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["notebook_hub_materials_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notebook-hub/materials/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["notebook_hub_materials_retrieve_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/schema/": {
         parameters: {
             query?: never;
@@ -536,6 +651,23 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["session_change_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/session/register/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Self-registration: a pending, inactive student account that an administrator must accept. */
+        post: operations["session_register_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/session/reset/": {
@@ -723,7 +855,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post?: never;
+        post: operations["users_create"];
         delete: operations["users_destroy"];
         options?: never;
         head?: never;
@@ -789,6 +921,8 @@ export interface components {
             url: string;
             content_type: string;
         };
+        /** @enum {unknown} */
+        BlankEnum: "";
         Capabilities: {
             teach: boolean;
             manage: boolean;
@@ -829,11 +963,33 @@ export interface components {
              * @description Maximum number of students allowed in a group (for group exercises)
              */
             max_members?: number;
+            /** @description When set, students can no longer create, join or leave teams; staff can still assign */
+            teams_locked?: boolean;
             is_published?: boolean;
             frontend_enabled?: boolean;
             lab_url?: string;
             readonly capabilities: components["schemas"]["Capabilities"];
             readonly enrolled: boolean;
+            /** @description Whether joining needs a key; the key itself is never sent to students. */
+            readonly requires_key: boolean;
+            /** @description One or two sentences under the title */
+            summary?: string;
+            /** @description What students will learn, one point per line */
+            learning_outcomes?: string;
+            /** Format: int64 */
+            duration_weeks?: number | null;
+            /** @description Time commitment, e.g. "2-3 hours per week" */
+            weekly_hours?: string;
+            pace?: components["schemas"]["PaceEnum"] | components["schemas"]["BlankEnum"];
+            /** Format: uuid */
+            intro_video?: string | null;
+            /** Format: uuid */
+            cover_image?: string | null;
+            readonly instructor_name: string;
+            readonly lesson_count: number;
+            /** @description True once the current student watched the intro video (or when the course has none). */
+            readonly intro_watched: boolean;
+            readonly work_mode: (components["schemas"]["WorkModeEnum"] | components["schemas"]["NullEnum"]) | null;
         };
         CourseRequest: {
             title?: string;
@@ -863,10 +1019,25 @@ export interface components {
              * @description Maximum number of students allowed in a group (for group exercises)
              */
             max_members?: number;
+            /** @description When set, students can no longer create, join or leave teams; staff can still assign */
+            teams_locked?: boolean;
             is_published?: boolean;
             frontend_enabled?: boolean;
             lab_url?: string;
             enrollment_key?: string;
+            /** @description One or two sentences under the title */
+            summary?: string;
+            /** @description What students will learn, one point per line */
+            learning_outcomes?: string;
+            /** Format: int64 */
+            duration_weeks?: number | null;
+            /** @description Time commitment, e.g. "2-3 hours per week" */
+            weekly_hours?: string;
+            pace?: components["schemas"]["PaceEnum"] | components["schemas"]["BlankEnum"];
+            /** Format: uuid */
+            intro_video?: string | null;
+            /** Format: uuid */
+            cover_image?: string | null;
         };
         CourseStudent: {
             student_id: number;
@@ -958,6 +1129,7 @@ export interface components {
             course: number;
             /** @description Sequential group number starting from 1, automatically assigned */
             readonly group_number: number | null;
+            name?: string;
             readonly members: components["schemas"]["GroupMember"][];
             lab_url?: string;
         };
@@ -968,6 +1140,7 @@ export interface components {
         };
         GroupRequest: {
             course: number;
+            name?: string;
             lab_url?: string;
         };
         GroupStatistics: {
@@ -1021,6 +1194,12 @@ export interface components {
         KeyRequest: {
             key: string;
         };
+        /**
+         * @description * `de` - de
+         *     * `en` - en
+         * @enum {string}
+         */
+        LanguageEnum: "de" | "en";
         Lesson: {
             readonly id: number;
             module: number;
@@ -1067,10 +1246,38 @@ export interface components {
          * @enum {string}
          */
         LessonTypeEnum: "video" | "reading" | "exercise";
+        Lobby: {
+            team_size: number;
+            locked: boolean;
+            my_team: number | null;
+            manage: boolean;
+            teams: components["schemas"]["LobbyTeam"][];
+            looking: components["schemas"]["LobbyPerson"][];
+            solo: components["schemas"]["LobbyPerson"][];
+        };
+        LobbyPerson: {
+            id: number;
+            first_name: string;
+            last_name: string;
+        };
+        LobbyTeam: {
+            id: number;
+            number: number | null;
+            name: string;
+            members: components["schemas"]["LobbyPerson"][];
+            free: number;
+        };
+        /**
+         * @description * `de` - de
+         *     * `en` - en
+         * @enum {string}
+         */
+        LocaleEnum: "de" | "en";
         LoginRequest: {
             /** Format: email */
             email: string;
             password: string;
+            locale?: components["schemas"]["LocaleEnum"];
         };
         MemberRequestRequest: {
             user_id?: number;
@@ -1078,6 +1285,7 @@ export interface components {
         Message: {
             status?: string;
             detail?: string;
+            code?: string;
         };
         Module: {
             readonly id: number;
@@ -1124,21 +1332,31 @@ export interface components {
             confirmed: boolean;
         };
         NotebookDestination: {
-            status: components["schemas"]["NotebookDestinationStatusEnum"];
+            status: components["schemas"]["Status9efEnum"];
             /** Format: uri */
             url: string | null;
         };
-        /**
-         * @description * `pending` - pending
-         *     * `unconfigured` - unconfigured
-         *     * `ready` - ready
-         * @enum {string}
-         */
-        NotebookDestinationStatusEnum: "pending" | "unconfigured" | "ready";
+        NotebookLaunch: {
+            status: components["schemas"]["Status9efEnum"];
+            /** Format: uri */
+            url: string | null;
+            token?: string;
+        };
+        NotebookLaunchRequestRequest: {
+            team?: number;
+        };
+        /** @enum {unknown} */
+        NullEnum: null;
         Outline: {
             modules: components["schemas"]["Module"][];
             lessons: components["schemas"]["Lesson"][];
         };
+        /**
+         * @description * `self_paced` - Self-paced
+         *     * `instructor_led` - Instructor-led
+         * @enum {string}
+         */
+        PaceEnum: "self_paced" | "instructor_led";
         PatchedCourseRequest: {
             title?: string;
             description?: string;
@@ -1167,13 +1385,29 @@ export interface components {
              * @description Maximum number of students allowed in a group (for group exercises)
              */
             max_members?: number;
+            /** @description When set, students can no longer create, join or leave teams; staff can still assign */
+            teams_locked?: boolean;
             is_published?: boolean;
             frontend_enabled?: boolean;
             lab_url?: string;
             enrollment_key?: string;
+            /** @description One or two sentences under the title */
+            summary?: string;
+            /** @description What students will learn, one point per line */
+            learning_outcomes?: string;
+            /** Format: int64 */
+            duration_weeks?: number | null;
+            /** @description Time commitment, e.g. "2-3 hours per week" */
+            weekly_hours?: string;
+            pace?: components["schemas"]["PaceEnum"] | components["schemas"]["BlankEnum"];
+            /** Format: uuid */
+            intro_video?: string | null;
+            /** Format: uuid */
+            cover_image?: string | null;
         };
         PatchedGroupRequest: {
             course?: number;
+            name?: string;
             lab_url?: string;
         };
         PatchedLessonRequest: {
@@ -1215,9 +1449,7 @@ export interface components {
         PatchedProfileRequest: {
             first_name?: string;
             last_name?: string;
-        };
-        PatchedRoleRequest: {
-            role?: components["schemas"]["RoleRoleEnum"];
+            language?: components["schemas"]["LanguageEnum"];
         };
         PatchedTicketRequest: {
             course?: number | null;
@@ -1227,6 +1459,11 @@ export interface components {
             assigned_to?: number | null;
             resolution_notes?: string | null;
         };
+        /** @description Administrator change: a new role, or the instructor permission to review registrations. */
+        PatchedUserChangeRequest: {
+            role?: components["schemas"]["UserChangeRoleEnum"];
+            can_review_registrations?: boolean;
+        };
         /**
          * @description * `all` - all
          *     * `students` - students
@@ -1235,6 +1472,14 @@ export interface components {
          * @enum {string}
          */
         RecipientsEnum: "all" | "students" | "instructors" | "selected";
+        RegisterRequest: {
+            first_name: string;
+            last_name: string;
+            /** Format: email */
+            email: string;
+            password: string;
+            locale?: components["schemas"]["LocaleEnum"];
+        };
         ResetConfirmRequest: {
             key: string;
             password: string;
@@ -1243,13 +1488,6 @@ export interface components {
             /** Format: email */
             email: string;
         };
-        /**
-         * @description * `student` - student
-         *     * `instructor` - instructor
-         *     * `admin` - admin
-         * @enum {string}
-         */
-        RoleRoleEnum: "student" | "instructor" | "admin";
         Session: {
             user: components["schemas"]["User"] | null;
             sso_enabled: boolean;
@@ -1271,6 +1509,15 @@ export interface components {
          * @enum {string}
          */
         StaffRequestRoleEnum: "owner" | "instructor";
+        /**
+         * @description * `pending` - pending
+         *     * `intro` - intro
+         *     * `choose` - choose
+         *     * `unconfigured` - unconfigured
+         *     * `ready` - ready
+         * @enum {string}
+         */
+        Status9efEnum: "pending" | "intro" | "choose" | "unconfigured" | "ready";
         Submission: {
             readonly id: number;
             exercise: number;
@@ -1369,8 +1616,31 @@ export interface components {
             last_name: string;
             is_admin: boolean;
             is_instructor: boolean;
+            language?: components["schemas"]["LanguageEnum"];
+            can_review_registrations?: boolean;
             is_active?: boolean;
+            approval_pending?: boolean;
+            email_verified?: boolean;
         };
+        /**
+         * @description * `student` - student
+         *     * `instructor` - instructor
+         *     * `admin` - admin
+         * @enum {string}
+         */
+        UserChangeRoleEnum: "student" | "instructor" | "admin";
+        Verified: {
+            status: string;
+            /** Format: email */
+            email: string;
+            approval_pending: boolean;
+        };
+        /**
+         * @description * `solo` - solo
+         *     * `team` - team
+         * @enum {string}
+         */
+        WorkModeEnum: "solo" | "team";
     };
     responses: never;
     parameters: never;
@@ -1757,6 +2027,50 @@ export interface operations {
             };
         };
     };
+    courses_intro_watched_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Ein eindeutiger Ganzzahl-Wert, der Course identifiziert. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Message"];
+                };
+            };
+        };
+    };
+    courses_lobby_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Ein eindeutiger Ganzzahl-Wert, der Course identifiziert. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Lobby"];
+                };
+            };
+        };
+    };
     courses_notebook_retrieve: {
         parameters: {
             query?: never;
@@ -1803,6 +2117,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotebookAccessResult"];
+                };
+            };
+        };
+    };
+    courses_notebook_launch_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Ein eindeutiger Ganzzahl-Wert, der Course identifiziert. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["NotebookLaunchRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["NotebookLaunchRequestRequest"];
+                "multipart/form-data": components["schemas"]["NotebookLaunchRequestRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotebookLaunch"];
                 };
             };
         };
@@ -1940,6 +2282,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CourseStudent"][];
+                };
+            };
+        };
+    };
+    courses_work_alone_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Ein eindeutiger Ganzzahl-Wert, der Course identifiziert. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Message"];
                 };
             };
         };
@@ -2083,6 +2447,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Group"];
+                };
+            };
+        };
+    };
+    groups_assign_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Ein eindeutiger Ganzzahl-Wert, der Group identifiziert. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["MemberRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["MemberRequestRequest"];
+                "multipart/form-data": components["schemas"]["MemberRequestRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Message"];
                 };
             };
         };
@@ -2554,6 +2946,44 @@ export interface operations {
             };
         };
     };
+    notebook_hub_materials_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    notebook_hub_materials_retrieve_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     schema_retrieve: {
         parameters: {
             query?: {
@@ -2674,6 +3104,31 @@ export interface operations {
             };
         };
     };
+    session_register_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["RegisterRequest"];
+                "multipart/form-data": components["schemas"]["RegisterRequest"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Message"];
+                };
+            };
+        };
+    };
     session_reset_create: {
         parameters: {
             query?: never;
@@ -2744,7 +3199,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Message"];
+                    "application/json": components["schemas"]["Verified"];
                 };
             };
         };
@@ -3027,6 +3482,27 @@ export interface operations {
             };
         };
     };
+    users_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"];
+                };
+            };
+        };
+    };
     users_destroy: {
         parameters: {
             query?: never;
@@ -3058,9 +3534,9 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": components["schemas"]["PatchedRoleRequest"];
-                "application/x-www-form-urlencoded": components["schemas"]["PatchedRoleRequest"];
-                "multipart/form-data": components["schemas"]["PatchedRoleRequest"];
+                "application/json": components["schemas"]["PatchedUserChangeRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedUserChangeRequest"];
+                "multipart/form-data": components["schemas"]["PatchedUserChangeRequest"];
             };
         };
         responses: {

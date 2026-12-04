@@ -1,6 +1,10 @@
 import Link from "next/link";
 import { dictionary } from "@repo/i18n";
 import { Button } from "@repo/design-system/components/ui/button";
+import { getSession } from "@/lib/server";
+import { Shell } from "@/components/shell";
+import { Dashboard } from "@/modules/courses/dashboard";
+export const dynamic = "force-dynamic";
 export default async function Home({
   params,
 }: {
@@ -8,6 +12,13 @@ export default async function Home({
 }) {
   const { locale } = await params,
     t = dictionary(locale);
+  const session = await getSession();
+  if (session.user)
+    return (
+      <Shell user={session.user}>
+        <Dashboard />
+      </Shell>
+    );
   return (
     <div className="mx-auto flex min-h-screen max-w-6xl flex-col px-6">
       <header className="flex items-center justify-between py-8">

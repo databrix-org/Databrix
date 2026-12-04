@@ -6,7 +6,8 @@ Read the [root guide](../../../../AGENTS.md) first.
 access.py, legacy.py.
 
 ## Contracts and invariants
-Scope teachers to course/module. Historical roster controls peer submission access; reference solutions are staff-only. Keep legacy paths gated.
+Scope teachers to course/module. Historical roster controls peer submission access; reference solutions are staff-only until the student's team has
+an accepted (final) submission for that exercise. A published course's cover image and intro video are visible to signed-in users. Keep legacy paths gated.
 
 ## Verification
 backend course.tests.test_authorization and test_storage.

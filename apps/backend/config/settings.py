@@ -170,8 +170,23 @@ if ENVIRONMENT == "production" and (
         "Production requires private HTTPS object storage and scoped credentials"
     )
 NOTEBOOK_ALLOWED_HOSTS = env.list("NOTEBOOK_ALLOWED_HOSTS", default=[])
+# Optional base64 Ed25519 seed. When set, the lab button performs a signed one-click Hub launch.
+NOTEBOOK_LAUNCH_PRIVATE_KEY = env("NOTEBOOK_LAUNCH_PRIVATE_KEY", default="")
+NOTEBOOK_LAUNCH_TTL = env.int("NOTEBOOK_LAUNCH_TTL", default=120)
+if NOTEBOOK_LAUNCH_PRIVATE_KEY:
+    import base64 as _b64
+
+    try:
+        if len(_b64.b64decode(NOTEBOOK_LAUNCH_PRIVATE_KEY, validate=True)) != 32:
+            raise ValueError
+    except ValueError:
+        raise ValueError("NOTEBOOK_LAUNCH_PRIVATE_KEY must be a base64 32-byte Ed25519 seed")
+if not 30 <= NOTEBOOK_LAUNCH_TTL <= 600:
+    raise ValueError("NOTEBOOK_LAUNCH_TTL must be between 30 and 600 seconds")
 SSO_ENABLED = env.bool("SSO_ENABLED", default=False)
 SSO_LOGIN_URL = env("SSO_LOGIN_URL", default="/Shibboleth.sso/Login")
+# e.g. lehre.dhbw-stuttgart.de: only these addresses may sign in via SSO (empty = any verified address).
+SSO_EMAIL_DOMAINS = [d.lower().lstrip("@") for d in env.list("SSO_EMAIL_DOMAINS", default=[])]
 LEGACY_UI_ENABLED = env.bool("LEGACY_UI_ENABLED", default=True)
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
@@ -184,7 +199,7 @@ REST_FRAMEWORK = {
         "rest_framework.throttling.AnonRateThrottle",
         "rest_framework.throttling.UserRateThrottle",
     ],
-    "DEFAULT_THROTTLE_RATES": {"anon": "30/min", "user": "300/min"},
+    "DEFAULT_THROTTLE_RATES": {"anon": "30/min", "user": "300/min", "notebook_hub": "600/min", "register": "10/hour"},
 }
 SPECTACULAR_SETTINGS = {
     "TITLE": "Databrix API",
@@ -222,8 +237,8 @@ if ENVIRONMENT == "production":
         raise ValueError(
             "Production requires HTTPS platform and public object endpoints"
         )
-    if EMAIL_BACKEND.endswith("console.EmailBackend"):
-        raise ValueError("Configure production email delivery")
+    if EMAIL_BACKEND.endswith("console.EmailBackend") or EMAIL_HOST in ("mailpit", "localhost"):
+        raise ValueError("Configure production email delivery (a real SMTP relay, not the console or Mailpit)")
     if SSO_ENABLED and len(os.environ.get("SSO_GATEWAY_SECRET", "")) < 32:
         raise ValueError(
             "Configure a trusted SSO gateway secret of at least 32 characters"

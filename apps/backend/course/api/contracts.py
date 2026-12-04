@@ -11,7 +11,11 @@ class User(s.Serializer):
     last_name = s.CharField()
     is_admin = s.BooleanField()
     is_instructor = s.BooleanField()
+    language = s.ChoiceField(choices=["de", "en"], required=False)
+    can_review_registrations = s.BooleanField(required=False)
     is_active = s.BooleanField(required=False)
+    approval_pending = s.BooleanField(required=False)
+    email_verified = s.BooleanField(required=False)
 
 
 class Session(s.Serializer):
@@ -22,11 +26,19 @@ class Session(s.Serializer):
 class Login(s.Serializer):
     email = s.EmailField()
     password = s.CharField(write_only=True)
+    locale = s.ChoiceField(choices=["de", "en"], required=False)
 
 
 class Message(s.Serializer):
     status = s.CharField(required=False)
     detail = s.CharField(required=False)
+    code = s.CharField(required=False)
+
+
+class Verified(s.Serializer):
+    status = s.CharField()
+    email = s.EmailField()
+    approval_pending = s.BooleanField()
 
 
 class InvitationRequest(s.Serializer):
@@ -55,8 +67,9 @@ class ResetConfirm(Key):
 
 
 class Profile(s.Serializer):
-    first_name = s.CharField()
-    last_name = s.CharField()
+    first_name = s.CharField(required=False)
+    last_name = s.CharField(required=False)
+    language = s.ChoiceField(choices=["de", "en"], required=False)
 
 
 class Role(s.Serializer):
@@ -94,8 +107,16 @@ class EnrollmentRequest(serializers.Serializer):
 
 
 class NotebookDestination(serializers.Serializer):
-    status = serializers.ChoiceField(choices=["pending", "unconfigured", "ready"])
+    status = serializers.ChoiceField(choices=["pending", "intro", "choose", "unconfigured", "ready"])
     url = serializers.URLField(allow_null=True)
+
+
+class NotebookLaunchRequest(serializers.Serializer):
+    team = serializers.IntegerField(required=False)
+
+
+class NotebookLaunch(NotebookDestination):
+    token = serializers.CharField(required=False)
 
 
 class NotebookAccessRequest(serializers.Serializer):
@@ -184,3 +205,42 @@ class GroupMember(serializers.Serializer):
     id = serializers.IntegerField()
     first_name = serializers.CharField()
     last_name = serializers.CharField()
+
+
+class LobbyPerson(serializers.Serializer):
+    id = serializers.IntegerField()
+    first_name = serializers.CharField()
+    last_name = serializers.CharField()
+
+
+class LobbyTeam(serializers.Serializer):
+    id = serializers.IntegerField()
+    number = serializers.IntegerField(allow_null=True)
+    name = serializers.CharField(allow_blank=True)
+    members = LobbyPerson(many=True)
+    free = serializers.IntegerField()
+
+
+class Lobby(serializers.Serializer):
+    team_size = serializers.IntegerField()
+    locked = serializers.BooleanField()
+    my_team = serializers.IntegerField(allow_null=True)
+    manage = serializers.BooleanField()
+    teams = LobbyTeam(many=True)
+    looking = LobbyPerson(many=True)
+    solo = LobbyPerson(many=True)
+
+
+class Register(s.Serializer):
+    first_name = s.CharField(max_length=100)
+    last_name = s.CharField(max_length=100)
+    email = s.EmailField(max_length=255)
+    password = s.CharField(write_only=True)
+    locale = s.ChoiceField(choices=["de", "en"], required=False)
+
+
+class UserChange(s.Serializer):
+    """Administrator change: a new role, or the instructor permission to review registrations."""
+
+    role = s.ChoiceField(choices=["student", "instructor", "admin"], required=False)
+    can_review_registrations = s.BooleanField(required=False)

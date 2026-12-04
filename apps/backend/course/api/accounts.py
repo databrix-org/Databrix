@@ -9,12 +9,14 @@ from django.contrib.auth.password_validation import validate_password
 from django.core import signing
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Q
 from django.http import JsonResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from django.views.decorators.http import require_GET
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, permission_classes, throttle_classes
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.authentication import SessionAuthentication
@@ -24,6 +26,7 @@ from allauth.account.models import EmailAddress
 from course.models import Invitation, CourseStaff, Enrollment, Identity
 from course.policies.access import require
 from course.services.submissions import queue_job
+from course.services import mail
 
 
 def profile(user):
@@ -34,7 +37,29 @@ def profile(user):
         "last_name": user.last_name,
         "is_admin": user.is_superuser,
         "is_instructor": user.is_instructor,
+        "language": user.language,
+        "can_review_registrations": reviews_registrations(user),
     }
+
+
+def reviews_registrations(user):
+    """Administrators always; instructors only after an administrator granted it."""
+    return bool(
+        user.is_authenticated
+        and user.is_active
+        and (user.is_superuser or (user.is_instructor and user.can_review_registrations))
+    )
+
+
+def _student_account(u):
+    return not u.is_superuser and not u.is_instructor
+
+
+def _reviewers():
+    User = get_user_model()
+    return User.objects.filter(is_active=True).filter(
+        Q(is_superuser=True) | Q(is_instructor=True, can_review_registrations=True)
+    )
 
 
 @ensure_csrf_cookie
@@ -69,6 +94,27 @@ def session_change(request):
             username=user.username if user else "unknown_" + secrets.token_hex(16),
             password=request.data.get("password", ""),
         )
+        # Specific reasons only for someone who knows the password; everyone else gets the generic answer.
+        knows_password = user is not None and user.check_password(request.data.get("password", ""))
+        if knows_password and user.approval_pending:
+            return Response(
+                {"detail": "Your registration is waiting for administrator approval", "code": "approval_pending"},
+                status=403,
+            )
+        if (
+            valid
+            and valid.is_active
+            and not EmailAddress.objects.filter(
+                user=valid, verified=True, email__iexact=valid.email
+            ).exists()
+        ):
+            return Response(
+                {
+                    "detail": "Confirm your email address first: open the link in the email we sent you",
+                    "code": "email_unconfirmed",
+                },
+                status=403,
+            )
         if (
             not valid
             or not valid.is_active
@@ -80,6 +126,7 @@ def session_change(request):
                 {"detail": "Invalid credentials or email not verified"}, status=400
             )
         login(request, valid, backend="django.contrib.auth.backends.ModelBackend")
+        _remember_language(valid, request)
         return Response(profile(valid))
     require(request.user.is_authenticated)
     if request.method == "DELETE":
@@ -88,7 +135,9 @@ def session_change(request):
     for key in ("first_name", "last_name"):
         if key in request.data:
             setattr(request.user, key, str(request.data[key])[:100])
-    request.user.save(update_fields=["first_name", "last_name"])
+    if request.data.get("language") in mail.LANGUAGES:
+        request.user.language = request.data["language"]
+    request.user.save(update_fields=["first_name", "last_name", "language"])
     return Response(profile(request.user))
 
 
@@ -122,12 +171,12 @@ def invitations(request):
         role=role,
         expires_at=timezone.now() + timedelta(days=7),
     )
-    url = f"{settings.PUBLIC_ORIGIN}/de/account/invitation?token={inv.token}"
-    queue_job(
+    path = f"account/invitation?token={inv.token}"
+    queue_job(  # the invitee has no language yet: offer both
         "email",
         {
-            "subject": "Databrix invitation / Einladung",
-            "body": f"Accept your invitation / Einladung annehmen: {url}",
+            "subject": "Databrix: Einladung / invitation",
+            "body": f"Einladung annehmen: {mail.link('de', path)}\n\nAccept your invitation: {mail.link('en', path)}",
             "recipients": [email],
         },
     )
@@ -170,22 +219,12 @@ def accept_invitation(request):
             last_name=last,
             password=password,
             is_instructor=inv.role == "instructor",
+            language=mail.language_of(request),
         )
         EmailAddress.objects.create(
             user=user, email=inv.email, primary=True, verified=False
         )
-        token = signing.dumps(
-            {"user": user.pk, "email": user.email}, salt="databrix-email"
-        )
-        url = f"{settings.PUBLIC_ORIGIN}/de/account/verify-email?key={token}"
-        queue_job(
-            "email",
-            {
-                "subject": "Verify Databrix email / E-Mail bestätigen",
-                "body": url,
-                "recipients": [user.email],
-            },
-        )
+        _send_verification(user)
     if inv.role == "instructor":
         user.is_instructor = True
         user.save(update_fields=["is_instructor"])
@@ -201,8 +240,78 @@ def accept_invitation(request):
     return Response({"status": "accepted", "verification_required": not existing})
 
 
+def _send_verification(user):
+    token = signing.dumps({"user": user.pk, "email": user.email}, salt="databrix-email")
+    mail.send("verify", user.language, [user.email], f"account/verify-email?key={token}")
+
+
+def _remember_language(user, request):
+    """Store the UI language only when the client states it (login, language switch)."""
+    language = request.data.get("locale")
+    if language in mail.LANGUAGES and language != user.language:
+        user.language = language
+        user.save(update_fields=["language"])
+
+
+class RegisterThrottle(ScopedRateThrottle):
+    scope = "register"
+
+
 @csrf_protect
-@extend_schema(request=contracts.Key, responses=contracts.Message)
+@extend_schema(request=contracts.Register, responses={202: contracts.Message})
+@api_view(["POST"])
+@permission_classes([AllowAny])
+@throttle_classes([RegisterThrottle])
+def register(request):
+    """Self-registration: a pending, inactive student account that an administrator must accept."""
+    SessionAuthentication().enforce_csrf(request)
+    body = contracts.Register(data=request.data)
+    body.is_valid(raise_exception=True)
+    data = body.validated_data
+    email = data["email"].strip().lower()
+    User = get_user_model()
+    answer = Response(
+        {"status": "Registration received. Verify your email; an administrator will review it."},
+        status=202,
+    )
+    existing = User.objects.filter(email__iexact=email).first()
+    if existing is not None:
+        # Same answer either way: never reveal which addresses have accounts. A still-pending registration
+        # gets its confirmation link again (only to that address), so a lost email is not a dead end.
+        if existing.approval_pending and not EmailAddress.objects.filter(
+            user=existing, verified=True
+        ).exists():
+            _send_verification(existing)
+        return answer
+    first, last = data["first_name"].strip(), data["last_name"].strip()
+    if not first or not last:
+        raise ValidationError("First and last name are required")
+    validate_password(data["password"], User(email=email, first_name=first, last_name=last))
+    with transaction.atomic():
+        user = User.objects.create_user(
+            email=email,
+            username="local_" + secrets.token_hex(12),
+            first_name=first,
+            last_name=last,
+            password=data["password"],
+            is_active=False,
+            approval_pending=True,
+            language=mail.language_of(request),
+        )
+        EmailAddress.objects.create(user=user, email=email, primary=True, verified=False)
+    _send_verification(user)
+    for language in mail.LANGUAGES:  # admins + authorised instructors, one email per language
+        reviewers = list(_reviewers().filter(language=language).values_list("email", flat=True))
+        if reviewers:
+            mail.send(
+                "review", language, reviewers, "registrations",
+                name=f"{user.first_name} {user.last_name}", email=user.email,
+            )
+    return answer
+
+
+@csrf_protect
+@extend_schema(request=contracts.Key, responses=contracts.Verified)
 @api_view(["POST"])
 @permission_classes([AllowAny])
 def verify_email(request):
@@ -216,7 +325,10 @@ def verify_email(request):
     address = get_object_or_404(EmailAddress, user_id=data["user"], email=data["email"])
     address.verified = True
     address.save(update_fields=["verified"])
-    return Response({"status": "verified"})
+    # The signed link already carries this address; returning it lets the page prefill the sign-in form.
+    return Response(
+        {"status": "verified", "email": address.email, "approval_pending": address.user.approval_pending}
+    )
 
 
 @csrf_protect
@@ -240,14 +352,7 @@ def password_reset(request):
             + "-"
             + default_token_generator.make_token(user)
         )
-        queue_job(
-            "email",
-            {
-                "subject": "Databrix password reset / Passwort zurücksetzen",
-                "body": f"{settings.PUBLIC_ORIGIN}/de/account/reset-password?key={key}",
-                "recipients": [user.email],
-            },
-        )
+        mail.send("reset", user.language, [user.email], f"account/reset-password?key={key}")
     return Response({"status": "If an account exists, instructions will be sent"})
 
 
@@ -274,29 +379,113 @@ def password_reset_confirm(request):
 
 
 def _users(request, pk=None):
-    require(request.user.is_superuser)
+    """Administrators manage every account; authorised instructors only student accounts, never roles."""
+    admin = request.user.is_superuser
+    require(admin or reviews_registrations(request.user))
     User = get_user_model()
     if request.method == "GET":
+        accounts = User.objects.order_by("-approval_pending", "id")
+        if not admin:
+            accounts = accounts.filter(is_superuser=False, is_instructor=False)
+        verified = set(
+            EmailAddress.objects.filter(verified=True).values_list("user_id", flat=True)
+        )
         return Response(
             [
-                profile(u) | {"is_active": u.is_active}
-                for u in User.objects.order_by("id")
+                profile(u)
+                | {
+                    "is_active": u.is_active,
+                    "approval_pending": u.approval_pending,
+                    "email_verified": u.pk in verified,
+                }
+                for u in accounts
             ]
         )
     u = get_object_or_404(User, pk=pk)
     require(u.pk != request.user.pk, "Use another administrator for self changes")
+    require(admin or (_student_account(u) and request.method != "PATCH"))
+    if request.method == "POST":  # accept a registration or reactivate a deactivated account
+        require(not u.is_active, "Account is already active")
+        was_pending = u.approval_pending
+        u.approval_pending, u.is_active = False, True
+        u.save(update_fields=["approval_pending", "is_active"])
+        mail.send("accepted" if was_pending else "reactivated", u.language, [u.email], "login")
+        return Response(profile(u))
+    if request.method == "DELETE" and not u.is_active:
+        return _delete_permanently(u)
     if request.method == "DELETE":
         u.is_active = False
         u.save(update_fields=["is_active"])
         return Response({"status": "deactivated; academic history retained"})
+    if "can_review_registrations" in request.data:
+        granted = request.data["can_review_registrations"] is True
+        require(not granted or u.is_instructor, "Only instructors can review registrations")
+        u.can_review_registrations = granted
+        u.save(update_fields=["can_review_registrations"])
+        return Response(profile(u))
     role = request.data.get("role")
     if role not in ("student", "instructor", "admin"):
         raise ValidationError("Invalid role")
     u.is_superuser = u.is_staff = role == "admin"
     u.is_instructor = role in ("instructor", "admin")
     u.is_student = role == "student"
+    if role == "student":
+        u.can_review_registrations = False  # the permission never outlives the instructor role
     u.save()
     return Response(profile(u))
+
+
+def _academic_history(u):
+    """Anything that must survive the person: learning, grading, teaching, support and file records."""
+    from course.models import Asset, GradeRevision, Course, Module, Group
+
+    return any(
+        qs.exists()
+        for qs in (
+            u.enrollments.all(),
+            u.submissions.all(),
+            u.lesson_progress.all(),
+            u.tickets.all(),
+            u.teaching_memberships.all(),
+            Course.objects.filter(instructor=u),
+            Module.objects.filter(instructor=u),
+            Group.objects.filter(members=u),
+            Asset.objects.filter(owner=u),
+            GradeRevision.objects.filter(grader=u),
+        )
+    )
+
+
+def _delete_permanently(u):
+    """Only inactive accounts without academic history; everyone else stays deactivated."""
+    from django.db.models import ProtectedError
+
+    if _academic_history(u):
+        return Response(
+            {"detail": "This account has course, grade or support history; it stays deactivated"},
+            status=409,
+        )
+    try:
+        with transaction.atomic():
+            Identity.objects.filter(user=u).delete()
+            EmailAddress.objects.filter(user=u).delete()
+            u.delete()
+    except ProtectedError:
+        return Response({"detail": "This account is still referenced and stays deactivated"}, status=409)
+    return Response({"status": "deleted"})
+
+
+def _legacy_sso_account(user, email):
+    """True only for accounts the previous Shibboleth integration created; never for password accounts."""
+    return (
+        bool(settings.SSO_EMAIL_DOMAINS)
+        and email.rsplit("@", 1)[-1] in settings.SSO_EMAIL_DOMAINS
+        and (not user.password or not user.has_usable_password())
+        and not Identity.objects.filter(user=user).exists()
+    )
+
+
+SSO_STATE_COOKIE = "databrix_sso_state"
 
 
 @require_GET
@@ -306,21 +495,35 @@ def sso_start(request):
             {"detail": "Institutional SSO is not configured"}, status=503
         )
     nonce = secrets.token_urlsafe(32)
-    request.session["sso_nonce"] = nonce
     target = (
         settings.PUBLIC_ORIGIN
         + "/auth/institutional/callback/?"
         + urlencode({"state": nonce})
     )
-    return HttpResponseRedirect(
+    response = HttpResponseRedirect(
         settings.SSO_LOGIN_URL + "?" + urlencode({"target": target})
     )
+    # A dedicated signed one-time cookie (not the session) binds the browser to this login attempt.
+    # SameSite=None keeps it valid after the IdP's cross-site POST, whatever a browser does with Lax there.
+    response.set_cookie(
+        SSO_STATE_COOKIE,
+        signing.dumps(nonce, salt=SSO_STATE_COOKIE),
+        max_age=600,
+        path="/auth/institutional/",
+        secure=True,
+        httponly=True,
+        samesite="None",
+    )
+    return response
 
 
 @require_GET
 def sso_callback(request):
     secret = os.environ.get("SSO_GATEWAY_SECRET", "")
-    nonce = request.session.pop("sso_nonce", "")
+    try:
+        nonce = signing.loads(request.COOKIES.get(SSO_STATE_COOKIE, ""), salt=SSO_STATE_COOKIE, max_age=600)
+    except signing.BadSignature:
+        nonce = ""
     if (
         not settings.SSO_ENABLED
         or not secret
@@ -338,13 +541,24 @@ def sso_callback(request):
         return JsonResponse(
             {"detail": "Missing verified identity attributes"}, status=400
         )
+    domains = settings.SSO_EMAIL_DOMAINS
+    if domains and email.rsplit("@", 1)[-1] not in domains:
+        return JsonResponse(
+            {"detail": "Only " + ", ".join("@" + d for d in domains) + " accounts can sign in here"},
+            status=403,
+        )
     identity = Identity.objects.filter(issuer=issuer, subject=subject).first()
+    existing = get_user_model().objects.filter(email__iexact=email).first()
     if identity:
         user = identity.user
     elif request.user.is_authenticated:
         user = request.user
         Identity.objects.create(issuer=issuer, subject=subject, user=user)
-    elif get_user_model().objects.filter(email__iexact=email).exists():
+    elif existing is not None and _legacy_sso_account(existing, email):
+        # Accounts the old Shibboleth login created (institutional address, never a password) link once.
+        user = existing
+        Identity.objects.create(issuer=issuer, subject=subject, user=user)
+    elif existing is not None:
         return JsonResponse(
             {
                 "detail": "Sign in to link the existing account or contact an administrator"
@@ -373,6 +587,7 @@ def sso_callback(request):
             user = get_user_model().objects.create_user(
                 username="sso_" + secrets.token_hex(12),
                 email=email,
+                language=mail.language_of(request),
                 first_name=request.headers.get("X-Databrix-Sso-First-Name", ""),
                 last_name=request.headers.get("X-Databrix-Sso-Last-Name", ""),
             )
@@ -383,7 +598,10 @@ def sso_callback(request):
     if not user.is_active:
         return JsonResponse({"detail": "Inactive account"}, status=403)
     login(request, user, backend="django.contrib.auth.backends.ModelBackend")
-    return HttpResponseRedirect("/de/courses")
+    # Absolute: the callback reaches Django through the SSO gateway, not the public host.
+    response = HttpResponseRedirect(mail.link(user.language, ""))
+    response.delete_cookie(SSO_STATE_COOKIE, path="/auth/institutional/", samesite="None")
+    return response
 
 
 @extend_schema(responses=contracts.User(many=True))
@@ -392,9 +610,10 @@ def users_list(request):
     return _users(request)
 
 
-@extend_schema(methods=["PATCH"], request=contracts.Role, responses=contracts.User)
+@extend_schema(methods=["PATCH"], request=contracts.UserChange, responses=contracts.User)
 @extend_schema(methods=["DELETE"], request=None, responses=contracts.Message)
-@api_view(["PATCH", "DELETE"])
+@extend_schema(methods=["POST"], request=None, responses=contracts.User)
+@api_view(["PATCH", "DELETE", "POST"])
 def user_detail(request, pk):
     return _users(request, pk)
 

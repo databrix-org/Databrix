@@ -24,13 +24,19 @@ export type User = {
   last_name: string;
   is_admin: boolean;
   is_instructor: boolean;
+  language?: "de" | "en";
+  can_review_registrations?: boolean;
   is_active?: boolean;
+  approval_pending?: boolean;
+  email_verified?: boolean;
 };
 export type Session = { user: User | null; sso_enabled: boolean };
 export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    /** Stable machine-readable reason, when the API gives one (e.g. "approval_pending"). */
+    public code?: string,
   ) {
     super(message);
   }
@@ -75,6 +81,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
       typeof data.detail === "string"
         ? data.detail
         : JSON.stringify(data.detail || data),
+      typeof data.code === "string" ? data.code : undefined,
     );
   return data;
 }

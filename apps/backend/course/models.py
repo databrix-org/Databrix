@@ -91,6 +91,12 @@ class CustomUserModel(AbstractBaseUser, PermissionsMixin):
     last_login = models.DateTimeField(auto_now=True)
     is_instructor = models.BooleanField(default=False)
     is_student = models.BooleanField(default=True)
+    # Self-registered accounts stay inactive until an administrator accepts them.
+    approval_pending = models.BooleanField(default=False)
+    # UI language for emails and redirects; follows the person's last choice in the app.
+    # Granted by an administrator to instructors: may accept/reject registrations and manage student accounts.
+    can_review_registrations = models.BooleanField(default=False)
+    language = models.CharField(max_length=2, choices=[("de", "Deutsch"), ("en", "English")], default="de")
 
     USERNAME_FIELD = "username"
     REQUIRED_FIELDS = ['email', 'first_name', 'last_name']
@@ -157,6 +163,10 @@ class Course(models.Model):
         default=1,
         help_text="Maximum number of students allowed in a group (for group exercises)",
     )
+    teams_locked = models.BooleanField(
+        default=False,
+        help_text="When set, students can no longer create, join or leave teams; staff can still assign",
+    )
     is_published = models.BooleanField(default=False)
     domain_name = models.CharField(
         max_length=255,
@@ -170,6 +180,18 @@ class Course(models.Model):
         null=True,
         help_text="Enrollment key required for students to join the course"
     )
+    # Course details page (all optional; the page hides what is empty).
+    PACE_CHOICES = (("self_paced", "Self-paced"), ("instructor_led", "Instructor-led"))
+    summary = models.CharField(max_length=300, blank=True, help_text="One or two sentences under the title")
+    learning_outcomes = models.TextField(blank=True, help_text="What students will learn, one point per line")
+    duration_weeks = models.PositiveSmallIntegerField(null=True, blank=True)
+    weekly_hours = models.CharField(max_length=40, blank=True, help_text='Time commitment, e.g. "2-3 hours per week"')
+    pace = models.CharField(max_length=20, choices=PACE_CHOICES, blank=True)
+    intro_video = models.ForeignKey(
+        "Asset", on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
+        help_text="Shown first on the course page; the notebook lab unlocks after watching it",
+    )
+    cover_image = models.ForeignKey("Asset", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
 
     class Meta:
         verbose_name = _("Course")
@@ -186,6 +208,7 @@ class Enrollment(models.Model):
     course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name='enrollments')
     enrolled_at = models.DateTimeField(auto_now_add=True)
     progress = models.FloatField(default=0.0)
+    intro_watched_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=['student','course'], name='unique_course_enrollment')]
@@ -395,8 +418,11 @@ class Group(models.Model):
         limit_choices_to={'is_student': True},
         blank=True,
     )
+    # A student who works alone: a closed team of one that nobody else can join.
+    solo = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     lab_url = models.URLField(blank=True)
+    name = models.CharField(max_length=60, blank=True)
 
     class Meta:
         indexes = [

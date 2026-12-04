@@ -3,7 +3,6 @@ import { displayValue } from "@repo/i18n";
 import { useState } from "react";
 import { useLocale } from "next-intl";
 import { type User, type Course, mutate } from "@repo/api-client";
-import { Button } from "@repo/design-system/components/ui/button";
 import {
   Table,
   TableHeader,
@@ -16,6 +15,8 @@ import { PageTitle, Notice } from "@/components/common";
 import { Field, Form, string } from "@/components/forms";
 import { useText, useResource } from "@/lib/hooks";
 import { useUser } from "@/components/providers";
+import { Checkbox } from "@repo/design-system/components/ui/checkbox";
+import { AccountActions, AccountStatus } from "./accounts";
 export function Admin() {
   const t = useText(),
     locale = useLocale(),
@@ -24,6 +25,20 @@ export function Admin() {
     courses = useResource<Course[]>("courses/"),
     [message, setMessage] = useState("");
   if (!self.is_admin) return <Notice message="403" />;
+  const change = (id: number, body: object) => decide(id, "PATCH", body);
+  const decide = async (
+    id: number,
+    method: "POST" | "DELETE" | "PATCH",
+    body: object = {},
+  ) => {
+    try {
+      await mutate(`users/${id}/`, body, method);
+      setMessage("");
+      await r.reload();
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : String(e));
+    }
+  };
   return (
     <>
       <PageTitle title={t.admin} />
@@ -138,58 +153,49 @@ export function Admin() {
                 {u.first_name} {u.last_name}
                 <p className="text-xs text-muted-foreground">{u.email}</p>
               </TableCell>
-              <TableCell>{u.is_active ? "✓" : "—"}</TableCell>
               <TableCell>
-                <div className="flex gap-2">
-                  <select
-                    aria-label={
-                      locale === "de" ? "Rolle ändern" : "Change role"
-                    }
-                    disabled={u.id === self.id}
-                    className="rounded-md border bg-background p-2"
-                    value={
-                      u.is_admin
-                        ? "admin"
-                        : u.is_instructor
-                          ? "instructor"
-                          : "student"
-                    }
-                    onChange={async (e) => {
-                      try {
-                        await mutate(
-                          `users/${u.id}/`,
-                          { role: e.target.value },
-                          "PATCH",
-                        );
-                        await r.reload();
-                      } catch (e) {
-                        setMessage(String(e));
+                <AccountStatus u={u} />
+              </TableCell>
+              <TableCell>
+                <div className="flex flex-wrap items-center gap-2">
+                  {!u.approval_pending && (
+                    <select
+                      aria-label={
+                        locale === "de" ? "Rolle ändern" : "Change role"
                       }
-                    }}
-                  >
-                    {["student", "instructor", "admin"].map((v) => (
-                      <option key={v} value={v}>
-                        {displayValue(v, locale)}
-                      </option>
-                    ))}
-                  </select>
-                  <Button
-                    disabled={u.id === self.id || !u.is_active}
-                    variant="ghost"
-                    onClick={async () => {
-                      if (confirm(t.delete + "?")) {
-                        try {
-                          await mutate(`users/${u.id}/`, {}, "DELETE");
-                          await r.reload();
-                        } catch (e) {
-                          setMessage(String(e));
-                        }
+                      disabled={u.id === self.id}
+                      className="rounded-md border bg-background p-2"
+                      value={
+                        u.is_admin
+                          ? "admin"
+                          : u.is_instructor
+                            ? "instructor"
+                            : "student"
                       }
-                    }}
-                  >
-                    {locale === "de" ? "Deaktivieren" : "Deactivate"}
-                  </Button>
+                      onChange={(e) => change(u.id, { role: e.target.value })}
+                    >
+                      {["student", "instructor", "admin"].map((v) => (
+                        <option key={v} value={v}>
+                          {displayValue(v, locale)}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  <AccountActions u={u} selfId={self.id} decide={decide} />
                 </div>
+                {u.is_instructor && !u.is_admin && (
+                  <label className="mt-2 flex items-center gap-2 text-sm">
+                    <Checkbox
+                      checked={Boolean(u.can_review_registrations)}
+                      onCheckedChange={(checked) =>
+                        change(u.id, {
+                          can_review_registrations: checked === true,
+                        })
+                      }
+                    />
+                    {t.mayReviewRegistrations}
+                  </label>
+                )}
               </TableCell>
             </TableRow>
           ))}

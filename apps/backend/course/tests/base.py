@@ -13,6 +13,14 @@ from course.models import (
 from course.services.enrollment import join
 
 
+def sso_state(response):
+    """The state parameter Databrix put into the SSO redirect target."""
+    from urllib.parse import parse_qs, urlparse
+
+    target = parse_qs(urlparse(response["Location"]).query)["target"][0]
+    return parse_qs(urlparse(target).query)["state"][0]
+
+
 class PlatformCase(TestCase):
     def setUp(self):
         User = get_user_model()

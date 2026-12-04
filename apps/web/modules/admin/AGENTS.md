@@ -3,10 +3,10 @@
 Read the [root guide](../../../../AGENTS.md) first.
 
 ## Ownership and entry points
-screen.tsx.
+screen.tsx (administrators), registrations.tsx (administrators + authorised instructors), accounts.tsx (shared row actions).
 
 ## Contracts and invariants
-Administrator-only API. User deactivation retains academic history; invitation tokens are email-only.
+Administrator API; instructors with can_review_registrations manage student accounts only, never roles. User deactivation retains academic history; invitation tokens are email-only.
 
 ## Verification
 pnpm typecheck; pnpm test; pnpm test:e2e.

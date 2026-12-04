@@ -8,7 +8,8 @@ The API/UI replacements are implemented; local automated evidence and remaining 
 | Public homepage, explore, legal pages | web locale pages; original German legal copy retained | Browser public journey |
 | Institutional account/session | Django accounts callback and Identity | Header isolation unit test; gateway acceptance pending |
 | Local invitation, verification, reset | accounts API; auth module | CSRF/login tests; mail service acceptance pending |
-| Profile names/roles/deactivation | profile/admin screens; accounts API | Browser admin; academic history test |
+| Self-registration with admin/authorised-instructor approval | `session/register/`, `users/<id>/` POST/DELETE; admin screen | test_registration, e2e; local mail via Mailpit; production SMTP pending |
+| Profile names/roles/deactivation/reactivation | profile/admin screens; accounts API | Browser admin; history-safe delete test |
 | Enrollment keys, multi-course | enrollment service; catalog/course views | Authorization and populated migration tests |
 | Course publication, dates, difficulty | Course API; authoring settings | Browser/manual course-owner review |
 | Modules, teacher assignment, ordering | Module API; authoring forms | Scoped API tests; owner review |
@@ -16,13 +17,16 @@ The API/UI replacements are implemented; local automated evidence and remaining 
 | Private videos | course assets; signed object GET | Range test against local store; real endpoint gate |
 | Materials/starter notebooks | private course assets | Upload/download storage tests; legacy import rehearsal |
 | Progress completion | idempotent lesson completion API | Browser learning journey |
-| Teams and capacity | enrollment/TeamMembership services | Capacity/uniqueness/unauthorized join tests |
-| Notebook image/destination | retained JupyterLabImage legacy metadata; course/team launch URL | No Hub deployment; operator/provider gate |
+| Teams and capacity | lobby: students create/join/leave, staff size/lock/assign/rename | Lobby/lock/capacity tests; browser lobby + axe |
+| Course levels and dashboard | Beginner/Intermediate/Advanced required on create; dashboard at /{locale} | Level validation tests; browser dashboard + axe |
+| Shibboleth login | own SP (profile `sso`), @lehre allowlist, legacy auto-link | Callback tests; local SAML via test IdP; DHBW registration pending |
+| Notebook image/destination | course/team launch URL; signed launch; lab embedded in the course page | Launch/materials tests; LAB_E2E browser; DHBW gate |
+| Course details + guided start | details fields, intro video gate, alone (team of one) or team | test_course_page; browser journey |
 | Traditional exercises | Exercise API; file submission form | Backend manifest validation; instructor review |
-| Notebook exercises | manual export + staged upload | Browser accepted receipt journey |
+| Notebook exercises | "Abgeben" in JupyterLab (final) or staged upload; one exercise at a time | test_workspace_submit; LAB_E2E |
 | Multiple submission history | Submission API and receipt views | Same-second/idempotency tests |
 | Reference solutions | separate assessment bucket | Student read-denial test |
-| Notebook preview/output/compare | safe preview; side-by-side cell source comparison | Unit/browser preview; instructor review |
+| Notebook preview/output/compare | safe preview; side-by-side comparison, also for students after hand-in | Browser compare; solution policy test |
 | Official grades, passed state, feedback | grading service and append-only revisions | Score bounds/history/snapshot tests |
 | Course/team statistics (mean, max, counts, members) | scoped statistics API/tab | Teacher scope test and owner review |
 | Announcements/email | durable individual email jobs | Queue tests; SMTP acceptance pending |
@@ -34,7 +38,7 @@ The API/UI replacements are implemented; local automated evidence and remaining 
 
 ## Intentional boundary changes
 
-- Databrix no longer copies starter files destructively into team workspaces.
+- Databrix no longer copies starter files destructively into team workspaces; the Hub adds missing files only.
 - Uploads are explicit student exports, independent of the DHBW live filesystem.
 - Accepted files cannot be overwritten through a reused student upload URL.
 - Unrelated instructors cannot edit lessons/grade/read artifacts just because of a global role.

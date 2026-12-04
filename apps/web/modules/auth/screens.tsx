@@ -3,7 +3,13 @@ import Link from "next/link";
 import { useLocale } from "next-intl";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { mutate, type Session } from "@repo/api-client";
+import { ApiError, mutate, type Session } from "@repo/api-client";
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@repo/design-system/components/ui/alert";
+import { CircleCheck, Circle, Hourglass } from "lucide-react";
 import { Button } from "@repo/design-system/components/ui/button";
 import {
   Card,
@@ -15,10 +21,100 @@ import { Field, Form, string } from "@/components/forms";
 import { useText, useResource } from "@/lib/hooks";
 import { Notice, PageTitle } from "@/components/common";
 import { useUser } from "@/components/providers";
-export function Login() {
+/** Email + password sign-in; shows the pending-acceptance card when the API says so. */
+function LoginForm({
+  email = "",
+  pendingShown = false,
+}: {
+  email?: string;
+  /** The page already shows the pending card; answer a pending sign-in with a short message instead. */
+  pendingShown?: boolean;
+}) {
   const t = useText(),
     locale = useLocale(),
-    router = useRouter();
+    router = useRouter(),
+    [pending, setPending] = useState(false);
+  return (
+    <>
+      {pending && <PendingApproval emailConfirmed />}
+      <Form
+        label={t.login}
+        onSubmit={async (data) => {
+          try {
+            await mutate("session/change/", {
+              email: string(data, "email"),
+              password: string(data, "password"),
+              locale,
+            });
+          } catch (e) {
+            if (e instanceof ApiError && e.code === "approval_pending") {
+              if (pendingShown) throw new Error(t.pendingText);
+              setPending(true);
+              return;
+            }
+            if (e instanceof ApiError && e.code === "email_unconfirmed")
+              throw new Error(t.confirmEmailFirst);
+            throw e;
+          }
+          router.push(`/${locale}`);
+          router.refresh();
+        }}
+      >
+        <Field
+          name="email"
+          type="email"
+          label={t.email}
+          required
+          autoComplete="email"
+          defaultValue={email}
+        />
+        <Field
+          name="password"
+          type="password"
+          label={t.password}
+          required
+          autoComplete="current-password"
+          autoFocus={Boolean(email)}
+        />
+      </Form>
+    </>
+  );
+}
+
+/** Two-step status for self-registered accounts: confirm the email, then an administrator accepts. */
+function PendingApproval({ emailConfirmed }: { emailConfirmed: boolean }) {
+  const t = useText();
+  const steps = [
+    { label: t.stepConfirmEmail, done: emailConfirmed },
+    { label: t.stepAdminAccepts, done: false },
+  ];
+  return (
+    <Alert role="status" className="mb-6">
+      <Hourglass />
+      <AlertTitle>{t.pendingTitle}</AlertTitle>
+      <AlertDescription>
+        <p>{t.pendingText}</p>
+        <ol className="mt-3 space-y-1.5">
+          {steps.map((step) => (
+            <li key={step.label} className="flex items-center gap-2">
+              {step.done ? (
+                <CircleCheck aria-hidden className="size-4 text-primary" />
+              ) : (
+                <Circle aria-hidden className="size-4" />
+              )}
+              <span>{step.label}</span>
+              <span className="sr-only">: {step.done ? t.done : t.open}</span>
+            </li>
+          ))}
+        </ol>
+      </AlertDescription>
+    </Alert>
+  );
+}
+
+export function Login() {
+  const t = useText(),
+    locale = useLocale();
   const session = useResource<Session>("session/");
   return (
     <main className="mx-auto max-w-md px-6 py-20">
@@ -32,32 +128,7 @@ export function Login() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <Form
-            label={t.login}
-            onSubmit={async (data) => {
-              await mutate("session/change/", {
-                email: string(data, "email"),
-                password: string(data, "password"),
-              });
-              router.push(`/${locale}/courses`);
-              router.refresh();
-            }}
-          >
-            <Field
-              name="email"
-              type="email"
-              label={t.email}
-              required
-              autoComplete="email"
-            />
-            <Field
-              name="password"
-              type="password"
-              label={t.password}
-              required
-              autoComplete="current-password"
-            />
-          </Form>
+          <LoginForm />
           {session.data?.sso_enabled && (
             <Button asChild variant="outline" className="mt-5 w-full">
               <button
@@ -81,6 +152,12 @@ export function Login() {
           >
             {t.reset}
           </Link>
+          <Link
+            className="mt-3 block text-sm underline"
+            href={`/${locale}/account/register`}
+          >
+            {t.noAccount}
+          </Link>
         </CardContent>
       </Card>
     </main>
@@ -91,27 +168,74 @@ export function Account({ mode }: { mode: string }) {
     locale = useLocale(),
     params = useSearchParams();
   const [done, setDone] = useState("");
+  const [verified, setVerified] = useState<{
+    email: string;
+    approval_pending: boolean;
+  } | null>(null);
+  const [registered, setRegistered] = useState("");
   return (
     <main className="mx-auto max-w-md px-6 py-16">
       <Link href={`/${locale}/login`}>← {t.login}</Link>
       <h1 className="my-8 text-3xl font-semibold">
         {mode === "invitation"
           ? t.accept
-          : mode === "verify-email"
-            ? t.verify
-            : t.reset}
+          : mode === "register"
+            ? t.register
+            : mode === "verify-email"
+              ? t.verify
+              : t.reset}
       </h1>
+      {mode === "register" && !done && (
+        <p className="mb-6 text-sm text-muted-foreground">{t.registerHint}</p>
+      )}
       {done ? (
-        <Notice message={done} />
+        <>
+          <Notice message={done} />
+          {registered && <PendingApproval emailConfirmed={false} />}
+          {verified?.approval_pending && <PendingApproval emailConfirmed />}
+          {verified && (
+            <Card className="mt-6">
+              <CardHeader>
+                <CardTitle>
+                  <h2>{t.login}</h2>
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <LoginForm
+                  email={verified.email}
+                  pendingShown={verified.approval_pending}
+                />
+              </CardContent>
+            </Card>
+          )}
+        </>
       ) : (
         <Form
+          label={
+            mode === "register"
+              ? t.register
+              : mode === "verify-email"
+                ? t.verify
+                : undefined
+          }
           onSubmit={async (data) => {
-            if (mode === "invitation") {
+            if (mode === "register") {
+              await mutate("session/register/", {
+                first_name: string(data, "first_name"),
+                last_name: string(data, "last_name"),
+                email: string(data, "email"),
+                password: string(data, "password"),
+                locale,
+              });
+              setRegistered(string(data, "email"));
+              setDone(t.registerDone.replace("{email}", string(data, "email")));
+            } else if (mode === "invitation") {
               await mutate("invitations/accept/", {
                 token: params.get("token"),
                 first_name: string(data, "first_name"),
                 last_name: string(data, "last_name"),
                 password: string(data, "password"),
+                locale,
               });
               setDone(
                 locale === "de"
@@ -119,11 +243,15 @@ export function Account({ mode }: { mode: string }) {
                   : "Invitation accepted. Please verify your email before signing in.",
               );
             } else if (mode === "verify-email") {
-              await mutate("session/verify/", { key: params.get("key") });
+              const result = await mutate<{
+                email: string;
+                approval_pending: boolean;
+              }>("session/verify/", { key: params.get("key") });
+              setVerified(result);
               setDone(
-                locale === "de"
-                  ? "E-Mail bestätigt. Du kannst dich anmelden."
-                  : "Email verified. You can sign in.",
+                result.approval_pending
+                  ? t.emailConfirmed
+                  : t.emailConfirmedSignIn,
               );
             } else {
               await mutate(
@@ -143,14 +271,35 @@ export function Account({ mode }: { mode: string }) {
             }
           }}
         >
-          {mode === "invitation" && (
+          {(mode === "invitation" || mode === "register") && (
             <>
-              <Field name="first_name" label={t.firstName} />
-              <Field name="last_name" label={t.lastName} />
+              <Field
+                name="first_name"
+                label={t.firstName}
+                autoComplete="given-name"
+                required={mode === "register"}
+              />
+              <Field
+                name="last_name"
+                label={t.lastName}
+                autoComplete="family-name"
+                required={mode === "register"}
+              />
             </>
           )}
+          {mode === "register" && (
+            <Field
+              name="email"
+              label={t.email}
+              type="email"
+              autoComplete="email"
+              required
+            />
+          )}
           {mode !== "verify-email" &&
-            (mode === "invitation" || params.has("key") ? (
+            (mode === "invitation" ||
+            mode === "register" ||
+            params.has("key") ? (
               <Field
                 name="password"
                 label={t.password}

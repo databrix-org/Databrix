@@ -2,6 +2,7 @@ from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 from drf_spectacular.views import SpectacularAPIView
 from . import views, accounts
+from course.integrations.notebooks import hub_api
 
 router = DefaultRouter()
 for name, view in [
@@ -21,10 +22,14 @@ urlpatterns = [
     path("session/change/", accounts.session_change),
     path("invitations/", accounts.invitations),
     path("invitations/accept/", accounts.accept_invitation),
+    path("session/register/", accounts.register),
     path("session/verify/", accounts.verify_email),
     path("session/reset/", accounts.password_reset),
     path("session/reset-confirm/", accounts.password_reset_confirm),
     path("admin/announcements/", accounts.admin_announcement),
     path("users/", accounts.users_list),
     path("users/<int:pk>/", accounts.user_detail),
+    path("notebook-hub/materials/", hub_api.MaterialsManifest.as_view()),
+    path("notebook-hub/materials/<uuid:pk>/", hub_api.MaterialFile.as_view()),
+    path("notebook-hub/submissions/", hub_api.WorkspaceSubmission.as_view()),
 ]

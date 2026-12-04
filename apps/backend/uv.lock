@@ -435,6 +435,7 @@ dependencies = [
     { name = "nbformat" },
     { name = "pillow" },
     { name = "psycopg", extra = ["binary"] },
+    { name = "pyjwt", extra = ["crypto"] },
     { name = "whitenoise" },
 ]
 
@@ -459,6 +460,7 @@ requires-dist = [
     { name = "nbformat", specifier = ">=5.10,<6" },
     { name = "pillow", specifier = ">=11,<13" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2,<4" },
+    { name = "pyjwt", extras = ["crypto"], specifier = ">=2.10,<3" },
     { name = "whitenoise", specifier = ">=6.11,<7" },
 ]
 

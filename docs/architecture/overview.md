@@ -12,7 +12,9 @@ flowchart LR
   Redis --> Worker
   Worker --> Objects[(Private object storage)]
   Browser -->|short lived scoped URLs| Objects
-  Browser -->|open lab, export files| DHBW[DHBW Jupyter environment]
+  Browser -->|signed launch POST, embedded lab| DHBW[DHBW Jupyter environment]
+  DHBW -->|hand-in with submit token| Django
+  DHBW -->|launch token: read-only materials| Django
   DHBW --> HubDB[(Provider Hub database)]
   DHBW --> Workspace[(Persistent working folders)]
 ```
@@ -20,6 +22,8 @@ flowchart LR
 The two clouds share neither database tables nor mounted directories.
 Django owns the course-platform schema; Next.js never opens a database connection.
 DHBW owns Hub identities/tokens/server state and editable notebook workspaces.
+Databrix signs short-lived launch tokens; the Hub verifies them, provisions team servers, pulls the current exercise's
+materials and pushes hand-ins ("Abgeben") with a per-person submit token. Databrix never reads workspaces.
 Django authenticates its own requests independently of Hub availability.
 
 | Category | Authoritative writer | Durable location | Readers |
@@ -40,7 +44,10 @@ Django authenticates its own requests independently of Hub availability.
 - Generated contracts live in [schema.d.ts](../../packages/api-client/schema.d.ts).
 - Browser requests use same-origin routing and CSRF cookies; SSR forwards only session cookies.
 - SSO headers are consumed only by the trusted nonce-checked callback.
-- Notebook launch validates HTTPS host allowlists and operator-confirmed access.
+- Notebook launch validates HTTPS host allowlists, enrollment and the guided start (intro video, alone/team), then
+  signs an Ed25519 token. `/api/v1/notebook-hub/materials/` streams the current exercise's notebook/Python/data files.
+- `/api/v1/notebook-hub/submissions/` accepts hand-ins only with the submit token (own team, normal upload checks);
+  hand-ins are final and unlock the model solution for that team.
 - Public course descriptions are plain text; authored lesson HTML is sanitized on write and read.
 - Uploading is staged. Only worker-verified snapshots receive accepted status and a receipt.
 - A persisted Job is the recoverable outbox; a Redis publication is a delivery attempt.

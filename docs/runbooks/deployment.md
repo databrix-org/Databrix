@@ -22,7 +22,7 @@ Production runs on the course-platform cloud; deploy JupyterHub/workspaces indep
 2. Supply runtime `.env`/orchestrator secrets. Never bake credentials or student data into an image.
 3. Set `DATABRIX_ENV=production`, a unique 50+ character `DJANGO_SECRET_KEY`, exact ALLOWED_HOSTS/PUBLIC_ORIGIN,
    HTTPS CSRF_TRUSTED_ORIGINS, PostgreSQL DATABASE_URL, and private HTTPS S3 settings.
-4. Configure SMTP and a verified sender; demo console email is not a production delivery service.
+4. Configure SMTP and a verified sender ([email delivery](email.md)); console and Mailpit are refused in production.
 5. Configure notebook HTTPS host allowlist and course/team destinations independently of the learning platform.
 6. Place nginx behind a TLS ingress that strips client-supplied forwarded/identity headers and restricts direct backend access.
 7. Configure certificates at that ingress and persist/renew them there. Backend secure cookies and HTTPS redirects are enabled.

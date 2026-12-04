@@ -5,7 +5,7 @@
 - No-src pnpm/Turborepo workspace; Next.js 16 interface and shared official shadcn primitives.
 - Compass-inspired curriculum/sidebar/breadcrumb/TOC layout; original Compass reference is unchanged.
 - Django remains persistence/auth/policy owner; preserved app label and all historical migrations.
-- Multi-course staff/enrollment, trusted SSO callback, invitation-only local accounts and verified login.
+- Multi-course staff/enrollment, trusted SSO callback, invitation or self-registered local accounts (acceptance by an admin or authorised instructor + verified email).
 - Course/lesson/module authoring, Quill 2 formats/private inline images, progress, teams, support, admin and announcements.
 - Staged private uploads, immutable checked acceptance, idempotent finalization, durable worker jobs.
 - Submission roster/material/scale/deadline snapshots, exact-artifact previews/comparison, grade revision history.
@@ -40,10 +40,12 @@ Browser tests create demo records; this evidence does not establish real deploym
 
 - Restore and reconcile the actual deployment database and media, including ignored/untracked files.
 - Complete selected real object endpoint acceptance, private policies, retention/version recovery and restore timing.
-- Configure/verify institutional gateway, identity mappings, SMTP and DHBW external-account provisioning.
+- Register the Shibboleth SP with DHBW/DFN-AAI, confirm attribute release; verify SMTP ([shibboleth](../runbooks/shibboleth.md)).
 - Obtain instructor sign-off on imported course content and every relevant feature-parity row.
 - Activate pilot courses and record an observed, schema-compatible rollback rehearsal.
-- Automatic Hub provisioning and cross-cloud transfer remain outside this release.
+- DHBW must adopt the Hub launch plugin (or an equivalent) and its public key; only the sandbox runs it today.
+- DHBW must install the `databrix-submit` JupyterLab/server extension and allow framing by the Databrix origin;
+  the embedded lab needs the Hub on the same site over HTTPS (e.g. lab.<domain> next to <domain>).
 
 ## Known operational boundaries
 
@@ -78,6 +80,19 @@ These helper tests do not claim a fresh real-container initialization; CI now ex
 `deploy/notebook-sandbox` (JupyterHub 5.5.5, JupyterLab 4.6.6) stands in for DHBW at `https://jupyter.localhost:8443/jupyterhub/`.
 Verified 2026-11-22: HTTPS health, login, single-user spawn and Python kernel. DHBW provider acceptance remains open.
 Local `storage` now uses the digest-pinned `pgsty/minio` rebuild; upstream MinIO images were no longer pullable.
+`setup_demo_materials` (dev-only, read-only legacy mount) imported 21 Plotly/City-Car/Daimler Truck files locally;
+students see materials, staff also see the two model solutions. Dataset ownership is unrecorded (see third-party).
+Demo course 2 is now "Data Science" (`setup_dev_data` renames the old "Applied Notebook Projects" record).
+Signed one-click launches open shared team servers (DockerSpawner sandbox, jupyter-collaboration) with materials
+pulled by the Hub (missing files only); browser-verified 2026-11-23 incl. live co-editing and 403 across teams. Team 1 = student+student2, Team 2 = student3.
+2026-11-24: course details page, guided start (intro video → alone/team → lab), lab embedded via the local
+same-origin route, flat current-exercise workspace opening its notebook, "Abgeben" JupyterLab extension, final
+hand-ins with student solution comparison; verified by `LAB_E2E=1 pnpm test:e2e -- lab`.
+Dashboard at /{locale} groups courses by level; team lobby (create/join, seats, staff size/lock/assign).
+Shibboleth: own SP + Keycloak test IdP; real SAML login, @lehre allowlist and refusal verified locally 2026-11-23.
+SP production trust (signed federation metadata or DHBW file) enforced; fresh-server key generation fixed (2026-11-23).
+The sidebar footer is an account menu (profile, support, language, theme, sign-out); 7/7 browser tests pass.
+`main` (dfef7c4) is fully contained in this branch; all its data files exist byte-identically under `legacy/data`.
 
 ## Continue here
 

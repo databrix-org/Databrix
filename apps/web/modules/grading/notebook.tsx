@@ -1,4 +1,5 @@
 "use client";
+import { useText } from "@/lib/hooks";
 import { useEffect, useState } from "react";
 import { assetURL } from "@/modules/learning/assets";
 import { marked } from "marked";
@@ -61,9 +62,19 @@ export function NotebookPreview({
         .then(setRef)
         .catch((e) => setError(String(e)));
   }, [id, compare]);
+  const t = useText();
   return (
     <div className="my-5 space-y-4">
       <Notice message={error} />
+      {compare && (
+        <>
+          <p className="text-sm text-muted-foreground">{t.compareLegend}</p>
+          <div className="hidden grid-cols-2 gap-4 px-1 text-sm font-semibold md:grid">
+            <span>{t.yourNotebook}</span>
+            <span>{t.modelSolution}</span>
+          </div>
+        </>
+      )}
       {data?.cells.map((cell, i) => {
         const original = ref?.cells[i];
         const differs =
@@ -90,11 +101,16 @@ export function NotebookPreview({
                   </pre>
                 )}
               </div>
-              {compare && (
-                <pre className="max-h-96 overflow-auto whitespace-pre-wrap border-l bg-muted/40 p-4 text-sm">
-                  {source(original?.source)}
-                </pre>
-              )}
+              {compare &&
+                (original?.cell_type === "markdown" ? (
+                  <div className="border-l bg-muted/40">
+                    <MarkdownCell text={source(original.source)} />
+                  </div>
+                ) : (
+                  <pre className="max-h-96 overflow-auto whitespace-pre-wrap border-l bg-muted/40 p-4 text-sm">
+                    {source(original?.source)}
+                  </pre>
+                ))}
             </div>
             {cell.outputs?.map((o, j) => (
               <pre

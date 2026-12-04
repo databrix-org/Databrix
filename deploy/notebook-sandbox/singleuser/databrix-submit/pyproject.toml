@@ -1,0 +1,16 @@
+[build-system]
+requires = ["hatchling==1.27.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "databrix-submit"
+version = "0.1.0"
+description = "LOCAL SANDBOX: 'Abgeben' button that hands a notebook in to Databrix"
+requires-python = ">=3.10"
+
+[tool.hatch.build.targets.wheel]
+packages = ["databrix_submit"]
+
+[tool.hatch.build.targets.wheel.shared-data]
+"databrix_submit/labextension" = "share/jupyter/labextensions/databrix-submit"
+"jupyter-config/databrix_submit.json" = "etc/jupyter/jupyter_server_config.d/databrix_submit.json"
